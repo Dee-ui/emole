@@ -5,6 +5,21 @@
 **Time needed:** about 2 hours for the files and tests, plus about 1 hour for the real-model runs
 **Before you start:** your laptop, the project open in VS Code, the `.venv` active, Ollama installed, and `main` up to date with the Step 1 close-out (`v0.1.1-step1`).
 
+> **Note added 29 November 2026 (Step 2 close-out).** This guide is kept as the record of
+> 23 November. The parts below are out of date; `docs/steps/step2_closeout.md` and
+> `docs/PROJECT_STATE.md` are the current versions.
+> - **Part 1.2 and Part 4 Step 8:** the Groq model is `openai/gpt-oss-120b`, not
+>   `llama-3.3-70b-versatile`, which Groq retired on 16 August 2026. Its free limits are
+>   30 requests and 8,000 tokens a minute, 1,000 requests and 200,000 tokens a day (the
+>   "12,000 tokens a minute" below came from an out-of-date third-party page). Check any
+>   model ID with `python scripts/check_providers.py` before using it.
+> - **Part 6.2:** run Groq with `--pause 60`, not 30: one question uses about 5,600 tokens.
+> - **Part 8:** the close-out's versions of `llm.py`, `config.py`, `engine.py`,
+>   `followup.py`, `checks.py`, `notes.py`, `responder.py`, `chatbot.py`, the two smoke
+>   scripts and the tests replace the ones below.
+> - **Part 8.2 and 8.6:** `.env.example` and `src/emole/pipeline/__init__.py` were not in
+>   the repository after Step 2; the close-out adds them.
+
 Sir, this step gives Emolé her brain. At the end of it you can type a question in the
 terminal and she answers with exact figures, a chart when it helps, and notes that say
 how many countries a group figure is based on. She can use your laptop's model (Ollama)

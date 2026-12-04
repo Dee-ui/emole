@@ -222,3 +222,75 @@ writes every LinkedIn and X post from this file, so the content comes from real 
 - **Why it matters:** a name people can say is a name people will use. Keeping the fixed first sentence protects the recorded introduction planned for the website.
 - **Evidence:** `src/emole/pipeline/prompts.py` (`INTRODUCTION`); `src/emole/pipeline/responder.py` (`chat_answer`); `tests/test_responder.py::test_identity_and_opinion_are_answered_in_code`.
 - **Angles:** LinkedIn: naming an AI product for a global audience while keeping its roots. X: "Her name is Emolé. You can call her Immy."
+
+### PL-026: A ten-second check found that the planned Groq model no longer existed
+- **Step:** 2 (close-out)
+- **What happened:** Emolé's public chain was planned around Groq's Llama 3.3 70B. Before the real runs, a small checker script asked each provider which models the keys could see and sent one tiny request per model. Groq answered "not available" for Llama 3.3 70B: Groq had retired it on 16 August 2026, three months before the engine was written around it. The chain moved to `openai/gpt-oss-120b`, Groq's named replacement, and the checker became the first step before any model ID is trusted.
+- **Real numbers:** 1 retired model found; 0 lines of engine code changed to switch (the chain is one line in `config.py` or `.env`); limits read from Groq's console the same day: 30 requests a minute, 1,000 a day, 8,000 tokens a minute, 200,000 a day.
+- **Why it matters:** free model catalogues change under you. A model name is a dependency, and dependencies get checked, not remembered.
+- **Evidence:** `scripts/check_providers.py`; `docs/PROJECT_STATE.md` 5.8 and correction 9.
+- **Angles:** LinkedIn: treat model IDs like package versions. X: "My chatbot was built around a model that had been dead for three months. A 10-second script caught it."
+
+### PL-027: Four models, the same 15 questions, the same core numbers
+- **Step:** 2 (close-out)
+- **What happened:** The same 15 everyday questions went to four models, one at a time: Groq gpt-oss-120b, Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, and qwen2.5 7B running on the laptop through Ollama. Every answer was scored by hand against the table. Because the database computes every number and the model only writes the query and the sentence, the core figures came out identical on all four: Nigeria 227,882,945 people (2023), ECOWAS 382,891,314 (2025), 60.3% of West Africans with electricity (2024), the five continents' life expectancy to one decimal.
+- **Real numbers:** average seconds per question: Groq 2.9, Gemini 3.5 5.4, Gemini 3.1 6.4, Ollama 15.5. Correct / partly / wrong: Groq 13 / 2 / 0, Gemini 3.5 12 / 3 / 0, Gemini 3.1 13 / 1 / 1, Ollama 12 / 2 / 1. 48 SQL queries, 0 needed a fix or a repair. gpt-oss wrote about 130 more tokens per query than the others: its thinking, counted by Groq but kept out of the answer.
+- **Why it matters:** when the database does the maths, changing the model changes the speed and the wording, not the facts. The mistakes that remained were all about wording or a wrong query, and each one has a cause.
+- **Evidence:** `docs/evidence/step2/smoke_*_20261129_*.md`; `docs/evidence/step2/SCORES.md`.
+- **Angles:** LinkedIn: model choice as a speed and wording decision, not an accuracy gamble. X: "4 models. 15 questions. Same numbers every time. The database does the maths."
+
+### PL-028: The fallback, proven with a real failure
+- **Step:** 2 (close-out)
+- **What happened:** PL-024 tested the fallback with a pretend server. This time the chain was given a Groq model name that does not exist, with Gemini behind it. Groq answered with a real 404, Emolé marked it as broken (resting ten minutes, one warning, no key shown), and Gemini 3.5 Flash-Lite answered the question.
+- **Real numbers:** 1 real 404; Groq resting 600 s (595 s left when the report was written); the right answer (227,882,945) in 8.6 s in total.
+- **Why it matters:** a fallback that has only been tested against a mock is a hope. This one has now failed for real and recovered.
+- **Evidence:** `docs/evidence/step2/PL-024_forced-fallback.png`; `docs/evidence/step2/smoke_forced_20261129_0906.md`.
+- **Angles:** LinkedIn: test your failure paths with real failures. X: "Wrong model name on purpose. 404. Next provider. Right answer in 8.6 s."
+
+### PL-029: A correct number, attached to the wrong country
+- **Step:** 2 (close-out)
+- **What happened:** On the laptop model, the follow-up "and Kenya?" (after a question about Ghana) was rewritten by merging two earlier questions into one. The model's SQL then glued two queries together side by side, and the answer said "The latest life expectancy in Kenya was 61.90 years." 61.90 is a real number from the table: it is the Democratic Republic of Congo's 2023 value (61.895), sitting in a column the model had named after Kenya. Kenya's real figure is 63.6. It happened the same way in both laptop runs. Two fixes followed: the follow-up step now sees only the last question, and a new code check refuses any query that joins tables or puts a second query after a comma, using DuckDB's own SQL parser.
+- **Real numbers:** 1 wrong answer in each of 2 runs; 61.895 (DR Congo) shown as Kenya's, against 63.6 (Kenya, 2023). Replaying all 7 reports through the new check flagged exactly those 2 queries and nothing else.
+- **Why it matters:** a number check alone was not enough: every digit in the answer was in the result. Being grounded is not the same as being about the right place.
+- **Evidence:** `docs/evidence/step2/smoke_ollama_20261129_0833.md` (Q8); `src/emole/pipeline/checks.py` (`join_problem`); `tests/test_engine.py::test_a_cross_join_is_sent_back_for_repair`.
+- **Angles:** LinkedIn: why "every number is in the data" is not the same as "the answer is true". X: "Real number. Wrong country. My checks said it was fine. Now they don't."
+
+### PL-030: The secrets test found a real key, exactly where it belongs
+- **Step:** 2 (close-out)
+- **What happened:** The test that scans the repository for anything shaped like an API key failed on the owner's laptop. It had found his real Groq key in `.env`. Nothing had leaked: `.env` is git-ignored and was never committed. The test was asking the wrong question ("is there a key anywhere in this folder?"). It now scans only the files Git tracks or would add, which is the real question: could a key reach GitHub?
+- **Real numbers:** 1 real key found, 0 keys committed; the scan now covers the files `git ls-files` lists, with a fallback that still skips `.env`.
+- **Why it matters:** a security test that fails on the correct setup gets switched off. A test has to check the actual risk.
+- **Evidence:** `tests/test_secrets.py` (`tracked_files`); the commit-time hook still blocks key shapes in staged files (PL-011).
+- **Angles:** LinkedIn: scoping a security test to the real risk. X: "My leak test found my API key. In .env. Where it should be. The test was wrong, not the repo."
+
+### PL-031: Two minutes to wake up, two seconds after that
+- **Step:** 2 (close-out)
+- **What happened:** The local model runs on the laptop's processor (no graphics card). The first start after switching the laptop on had to load the model from disk into memory before it could answer. While it loaded, its "model loaded" message printed in the middle of the question being typed. The chat now loads the model first, says "Loading the local model ...", then "Ready.", and only then asks for a question.
+- **Real numbers:** 134.7 s for the warm-up after a cold start, then 2.4 s once the model was loaded (the owner's run; **to confirm before posting:** which step the 2.4 s timed). Average 15.5 s per question across the 15 smoke questions, most of which need two model calls.
+- **Why it matters:** a slow start is fine when it is announced. Text appearing in the middle of your typing is not.
+- **Evidence:** `src/emole/pipeline/chatbot.py` (`main`); `docs/evidence/step2/smoke_ollama_20261129_0833.md`.
+- **Angles:** LinkedIn: honest loading states for local AI. X: "Cold start: 134.7 s. Once loaded: 2.4 s. Now it says so instead of interrupting you."
+
+### PL-032: How many questions a free tier really buys
+- **Step:** 2 (close-out)
+- **What happened:** The smoke runs reported the providers' own token counts for every call, so the free tiers could be turned into questions. The SQL prompt alone is about 4,950 tokens on Groq (the character-based estimate said 4,511). With the answer sentence, one question costs about 5,580 Groq tokens.
+- **Real numbers:** Groq free: 200,000 tokens a day = about 35 questions a day; 8,000 tokens a minute = about 1 question a minute (the runs used a 60-second pause). Gemini free: 500 requests a day per model at about 1.8 calls per question = about 280 questions a day for each of the two Flash-Lite models. The estimate of the prompt was 10% to 17% below the real counts.
+- **Why it matters:** "free" has a size. The public demo's daily capacity and the evaluation's pacing in Step 3 both come from these numbers, not from a guess.
+- **Evidence:** `docs/evidence/step2/SCORES.md` (tokens table); `docs/PROJECT_STATE.md` 5.7 and 5.8.
+- **Angles:** LinkedIn: capacity planning on free LLM tiers. X: "200,000 free tokens a day sounds like a lot. For my chatbot it is 35 questions."
+
+### PL-033: "Increased from 7,786,144 to 5,212,264"
+- **Step:** 2 (close-out)
+- **What happened:** Asked for Nigeria's air passengers from 2018 to 2022, the fastest model wrote that they "increased from 7,786,144 in 2018 to 5,212,264 in 2022". Every number was right, so the number check passed it, in two runs on two days. A new check reads "rose / increased / grew ... from X to Y" and "fell / decreased / dropped ... from X to Y" and compares X with Y. A sentence that points the wrong way gets one rewrite, then the plain template.
+- **Real numbers:** 1 wrong direction word in each of 2 Groq runs; replaying all 7 reports through the new check flagged exactly those 2 sentences.
+- **Why it matters:** a sentence can be made only of true numbers and still say something false. Checks must test the claim, not just the digits.
+- **Evidence:** `docs/evidence/step2/smoke_groq_20261129_0853.md` (Q13); `src/emole/pipeline/responder.py` (`direction_problem`); `tests/test_responder.py::test_a_wrong_direction_gets_one_rewrite`.
+- **Angles:** LinkedIn: grounded is not the same as true. X: "All the numbers were right. The word between them was wrong."
+
+### PL-034: A silent timeout became a visible one
+- **Step:** 2 (close-out)
+- **What happened:** On Gemini 3.1 Flash-Lite, the call that turns "and Kenya?" into a full question took longer than the 30-second limit. The failure was swallowed: "and Kenya?" went on to the SQL step as it was, the model guessed a different measure, and the time showed only as "other 31.2 s". Now every failed call is recorded and printed ("follow-up ... FAILED after 30.0s"), and when a follow-up cannot be rewritten and names no measure, Emolé says so and asks for the full question instead of guessing.
+- **Real numbers:** 34.6 s for that question, 31.2 s of it unexplained before the fix; 1 wrong question answered. In the same run, a failed answer call fell back to the code template with no trace of why.
+- **Why it matters:** a timeout you can see is a speed problem. A timeout you cannot see becomes a wrong answer.
+- **Evidence:** `docs/evidence/step2/smoke_gemini31_20261129_0902.md` (Q8); `src/emole/pipeline/llm.py` (`summary`); `src/emole/pipeline/followup.py` (`RewriteFailed`); `tests/test_engine.py::test_a_failed_follow_up_asks_for_the_full_question`.
+- **Angles:** LinkedIn: observability for LLM pipelines starts with failed calls. X: "31 seconds labelled 'other'. It was a timeout. Now it says so."
