@@ -50,12 +50,28 @@ def test_allow_marker_skips_a_line(tmp_path):
     assert cns.main([str(f)]) == 0
 
 
-IGNORED = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", "raw", ".env"}
+IGNORED = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", "raw", "logs",
+           "charts", ".env"}
+
+
+def tracked_files() -> list:
+    """The files Git tracks or would add: the ones that could ever reach GitHub.
+    Your real keys in .env are git-ignored, so they are (rightly) not scanned (decision E-90).
+    Without Git (a downloaded zip of the code), every file is walked, skipping the same
+    ignored folders and .env."""
+    try:
+        out = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                             cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                             check=True).stdout                  # -z: names exactly as stored
+        return [ROOT / name for name in out.split("\0") if name and (ROOT / name).is_file()]
+    except (OSError, subprocess.CalledProcessError):
+        return [p for p in ROOT.rglob("*") if p.is_file() and not IGNORED & set(p.parts)]
 
 
 def test_the_repository_itself_is_clean():
-    """Every file that Git would track (ignored caches and downloads are skipped)."""
-    files = [p for p in ROOT.rglob("*") if p.is_file() and not IGNORED & set(p.parts)]
+    """Every file that could be committed holds no key-shaped string."""
+    files = tracked_files()
+    assert files, "no files found to scan"
     hits = [h for p in files for h in cns.scan_file(p)]
     assert hits == [], hits
 

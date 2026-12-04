@@ -4,10 +4,12 @@ Run from the project folder (where .env lives):
     python scripts/check_providers.py
 
 Optional: test other model IDs
-    python scripts/check_providers.py --groq openai/gpt-oss-20b --gemini gemini-3.8-flash
+    python scripts/check_providers.py --groq openai/gpt-oss-20b --gemini gemini-3.1-flash-lite
 
-It never prints your keys. It sends one tiny "Reply with OK" request per model.
-Only the Python standard library is used, so nothing needs installing.
+It never prints your keys: only "key set" or "KEY MISSING". It sends one tiny
+"Reply with OK" request per model. Only the Python standard library is used, so nothing
+needs installing. Run it before trusting any model ID or free limit (decision E-89):
+on 29 Nov 2026 it found that Groq had retired llama-3.3-70b-versatile.
 """
 
 import argparse
@@ -16,14 +18,16 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent      # the project folder, where .env lives
 GROQ_BASE = "https://api.groq.com/openai/v1"
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
-DEFAULT_GROQ = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile"]
+# The chain's Groq model and the two Step 3 may compare it with (Q-16).
+DEFAULT_GROQ = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
 DEFAULT_GEMINI = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 
 
-def read_env(path=".env"):
+def read_env(path=ROOT / ".env"):
     """Read KEY=value lines from .env without printing anything."""
     values = {}
     p = Path(path)
@@ -158,15 +162,15 @@ def main():
     gemini_key = env.get("GEMINI_API_KEY", "")
 
     print("Keys found in .env (values hidden):")
-    print(f"  GROQ_API_KEY:   {'yes' if groq_key else 'MISSING'}")
-    print(f"  GEMINI_API_KEY: {'yes' if gemini_key else 'MISSING'}")
+    print(f"  GROQ_API_KEY:   {'key set' if groq_key else 'KEY MISSING'}")
+    print(f"  GEMINI_API_KEY: {'key set' if gemini_key else 'KEY MISSING'}")
 
     if groq_key:
         check_groq(groq_key, args.groq)
     if gemini_key:
         check_gemini(gemini_key, args.gemini)
     if not (groq_key or gemini_key):
-        print("\nNo keys found. Run this from the project folder, next to .env.")
+        print(f"\nNo keys found in {ROOT / '.env'}.")
 
 
 if __name__ == "__main__":
