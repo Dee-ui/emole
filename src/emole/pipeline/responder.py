@@ -1,6 +1,8 @@
 """responder.py: turn a SQL result into a sentence, and PROVE it is honest.
 
-Four checks on every sentence the model writes:
+First the sentence is tidied by code (tidy): long dashes become commas or hyphens, odd
+spaces become normal spaces, and "9.0 %" becomes "9.0%" (decision E-88).
+Then five checks on every sentence the model writes:
   number check     every number in the sentence must appear in the result (or the
                    question). One stray number and the sentence is thrown away.
   full sentence    at least three real words, never a bare number.
@@ -8,6 +10,9 @@ Four checks on every sentence the model writes:
                    "because of", "due to", "drove", "resulted in" ...) are not allowed,
                    because the data shows what moved together, not why (decision E-25).
   no verdicts      blame, praise or political judgement words are not allowed.
+  direction        "rose from 7,786,144 to 5,212,264" is wrong: a word for going up
+                   must not sit on numbers that went down, and the other way round
+                   (Step 2 smoke run, decision E-86).
 A failed sentence gets ONE rewrite with the reason; if that fails too, a plain
 template sentence built by code is used instead.
 
@@ -36,6 +41,29 @@ ANALYTIC = re.compile(r"\b(change|changed|grow|grew|growth in|increase|decrease|
                       r"compare|compared|versus|vs|rank|average|share of|difference|than|per person|"
                       r"per capita|why|cause|trend)\b", re.I)
 IDENTITY_COLUMNS = {"country", "iso3", "year", "group_name"}
+_N = r"-?\d[\d,]*(?:\.\d+)?"
+DIRECTION = re.compile(
+    r"\b(?:(?P<up>increased|increasing|rose|rising|grew|growing|climbed|jumped|went up|soared)|"
+    r"(?P<down>decreased|decreasing|fell|falling|dropped|declined|declining|went down|shrank))\b"
+    rf"(?:\s+[\w'’-]+){{0,4}}?\s+from\s+(?P<a>{_N})\s*%?(?:\s+[\w'’,%-]+){{0,4}}?\s+to\s+(?P<b>{_N})",
+    re.I)
+
+
+# ---------------------------------------------------------------------------
+# tidy: typography only, never the words or the numbers
+# ---------------------------------------------------------------------------
+def tidy(text: str) -> str:
+    t = str(text)
+    t = re.sub(r"\s*\u2014\s*", ", ", t)                       # em dash -> comma
+    t = re.sub(r",\s*,", ",", t)
+    for odd in ("\u2013", "\u2011", "\u2010", "\u2012"):         # en dash, odd hyphens -> "-"
+        t = t.replace(odd, "-")
+    for odd in ("\u00a0", "\u202f", "\u2009", "\u2007"):         # odd spaces -> " "
+        t = t.replace(odd, " ")
+    t = re.sub(r"(\d)\s+%", r"\1%", t)                           # "9.0 %" -> "9.0%"
+    t = re.sub(r"[ \t]+\n", "\n", t)
+    t = re.sub(r"[ \t]{2,}", " ", t)
+    return t.strip()
 
 
 # ---------------------------------------------------------------------------
@@ -84,6 +112,24 @@ def is_full_sentence(text: str) -> bool:
     return len(re.findall(r"[A-Za-z]{2,}", first)) >= 3
 
 
+def _looks_like_year(tok: str) -> bool:
+    return tok.isdigit() and 1900 <= int(tok) <= 2100
+
+
+def direction_problem(text: str) -> str:
+    """'' when every "rose/fell from X to Y" matches the numbers, else the reason."""
+    for m in DIRECTION.finditer(text):
+        a, b = m.group("a"), m.group("b")
+        if _looks_like_year(a) or _looks_like_year(b):
+            continue
+        x, y = float(a.replace(",", "")), float(b.replace(",", ""))
+        if (m.group("up") and x > y) or (m.group("down") and x < y):
+            moved = "fell" if x > y else "rose"
+            return (f'You wrote "{m.group(0)}", but the value {moved} from {a} to {b}. Use a word that '
+                    "matches the direction, or give the two numbers with their years.")
+    return ""
+
+
 def sentence_problem(text: str, question: str, df) -> str:
     """'' when the sentence passes every check, else the reason (shown to the model)."""
     if not is_grounded(text, question, df):
@@ -97,7 +143,7 @@ def sentence_problem(text: str, question: str, df) -> str:
     m = VERDICT.search(text)
     if m:
         return f"Give no opinion or verdict (you wrote \"{m.group(0)}\"). Report the numbers only."
-    return ""
+    return direction_problem(text)
 
 
 # ---------------------------------------------------------------------------
@@ -152,8 +198,12 @@ def df_to_text(df, max_rows: int = 30) -> str:
 
 def template_answer(df) -> str:
     """The plain, always-correct fallback built by code."""
+    def value(c, v):
+        shown = fmt(v, _decimals(c))
+        return shown + "%" if str(c).endswith("_pct") and shown != "no value" else shown
+
     def cells(row):
-        return ", ".join(f"{label(c)}: {fmt(v, _decimals(c))}" for c, v in row.items() if c != "iso3")
+        return ", ".join(f"{label(c)}: {value(c, v)}" for c, v in row.items() if c != "iso3")
     if len(df) == 1:
         return "Here is what the data shows: " + cells(df.iloc[0]) + "."
     lines = ["Here is what the data shows:"]
@@ -195,7 +245,7 @@ def answer(question: str, df) -> dict:
     messages = build_answer_messages(question, df_to_text(df))
     for attempt in range(2):
         try:
-            text = llm.chat(messages, temperature=0.2, max_tokens=config.MAX_ANSWER_TOKENS)
+            text = tidy(llm.chat(messages, temperature=0.2, max_tokens=config.MAX_ANSWER_TOKENS))
         except Exception:
             break
         problem = sentence_problem(text, question, df)
@@ -239,6 +289,7 @@ def chat_answer(question: str) -> str:
         text = llm.chat([{"role": "system", "content": chat_system_prompt()},
                          {"role": "user", "content": question}],
                         temperature=0.3, max_tokens=config.MAX_ANSWER_TOKENS)
+        text = tidy(text)
     except Exception:
         text = ""
     facts = pd.DataFrame({"facts": [catalog.facts_text()]})
@@ -247,6 +298,12 @@ def chat_answer(question: str) -> str:
     if re.search(r"\b(opinion|blame|ruin|fault|best president|worst|corrupt|should)\b", question, re.I):
         return OPINION_REPLY
     return f"{INTRODUCTION} {catalog.data_summary()}"
+
+
+def is_identity_or_greeting(question: str) -> bool:
+    """Messages that are never follow-ups: greetings, who-are-you, requests for opinions.
+    The engine answers these before the follow-up step (decision E-84)."""
+    return bool(GREETING.match(question) or WHO.search(question) or OPINION.search(question))
 
 
 def is_quick_chat(question: str) -> bool:

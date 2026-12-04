@@ -13,11 +13,17 @@ can fix it in one repair. Where the fix is certain, code makes it at once
   latest year  no year asked: never a year after the column's latest; rankings
                and groups use the broad-coverage year                         (soft, fixed in code)
   rankings     "which countries" must rank countries, not groups              (soft)
+  no joins     one table, read once: no JOIN and no "FROM a, b". A join can attach
+               one country's number to another country's name (decision E-04, made
+               a check in E-85; found by DuckDB's own SQL parser)             (hard)
 
 Hard checks must pass before the query runs. Soft checks only ask for a repair when a
 repair attempt is still left, so they never block an answer.
 """
+import json
 import re
+
+import duckdb
 
 from emole.groupmath import RULE_FUNCTION
 from emole.pipeline import catalog
@@ -247,6 +253,42 @@ def ranking_problem(question: str, sql: str):
 
 
 # ---------------------------------------------------------------------------
+# NO JOINS (hard)
+# ---------------------------------------------------------------------------
+def _join_types(sql: str) -> list:
+    """The joins in the query, read by DuckDB's parser (it only reads, it runs nothing).
+    'FROM a, b' counts too: the parser calls it a CROSS join."""
+    con = duckdb.connect()
+    try:
+        tree = json.loads(con.execute("SELECT json_serialize_sql(?)", [sql]).fetchone()[0])
+    finally:
+        con.close()
+    if tree.get("error"):                     # the executor reports syntax errors itself
+        return ["JOIN"] if re.search(r"\bjoin\b", _strip_strings(sql), re.I) else []
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "JOIN":
+                found.append(node.get("ref_type") or "JOIN")
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(tree)
+    return found
+
+
+def join_problem(sql: str):
+    if _join_types(sql):
+        return ("Use the one table country_year once, with no JOIN and no second table after a comma "
+                "in FROM. Put every country, measure and year in the same SELECT, with IN, GROUP BY "
+                "or CASE.")
+    return None
+
+
+# ---------------------------------------------------------------------------
 # ALL TOGETHER
 # ---------------------------------------------------------------------------
 def apply_instant_fixes(question: str, sql: str):
@@ -267,7 +309,8 @@ def apply_instant_fixes(question: str, sql: str):
 
 
 def hard_problem(question: str, res, sql: str):
-    return names_problem(res, sql) or per_person_problem(question, sql) or group_maths_problem(sql)
+    return (join_problem(sql) or names_problem(res, sql) or per_person_problem(question, sql)
+            or group_maths_problem(sql))
 
 
 def soft_problem(question: str, sql: str):

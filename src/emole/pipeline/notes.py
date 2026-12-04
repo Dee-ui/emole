@@ -8,6 +8,9 @@
              in the country, not traffic at its airports (decision E-09).
   latest     a year asked for after a column's last year gets "Air passengers data
              ends in 2023."
+  cause      a question about cause ("did X cause Y", "why ...") gets "These figures show
+             how the measures moved side by side; they cannot show that one caused the
+             other." The model is not trusted to say it (decision E-87).
 
 The counts come from groupmath.group_value, the same helper the tests and the
 coverage report use, so the note and the number always agree on who was included.
@@ -25,6 +28,10 @@ RULE_WORDS = {"sum": "", "pop_weighted": " (population-weighted average)",
               "median": " (the median country's value)"}
 AVIATION_NOTE = ("Aviation figures count airlines registered in a country, not traffic at its "
                  "airports.")
+CAUSE_NOTE = ("These figures show how the measures moved side by side; they cannot show that one "
+              "caused the other.")
+CAUSE_WORDS = re.compile(r"\b(caus(e|ed|es|ing)|why|because|led to|lead to|leads to|due to|"
+                         r"drove|drive[sn]?|driven|effect of|impact of|result(ed)? in)\b", re.I)
 MAX_GROUPS_LISTED = 8
 
 
@@ -132,5 +139,10 @@ def latest_notes(question: str, sql: str) -> list:
     return out
 
 
+def cause_note(question: str) -> list:
+    return [CAUSE_NOTE] if CAUSE_WORDS.search(question) else []
+
+
 def all_notes(question: str, sql: str, df: pd.DataFrame, res) -> list:
-    return coverage_notes(sql, df, res) + latest_notes(question, sql) + aviation_note(sql)
+    return (coverage_notes(sql, df, res) + latest_notes(question, sql) + aviation_note(sql)
+            + cause_note(question))
