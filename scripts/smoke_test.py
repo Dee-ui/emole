@@ -2,8 +2,12 @@
 
 Run each provider on its own, so the results can be compared (guide, Part 6):
     python scripts/smoke_test.py --chain ollama:qwen2.5:7b-instruct --label ollama
-    python scripts/smoke_test.py --chain groq:llama-3.3-70b-versatile --label groq
+    python scripts/smoke_test.py --chain groq:openai/gpt-oss-120b --label groq --pause 60
     python scripts/smoke_test.py --chain gemini:gemini-3.5-flash-lite --label gemini35
+    python scripts/smoke_test.py --chain gemini:gemini-3.1-flash-lite --label gemini31
+Why --pause 60 for Groq: its free tier allows 8,000 tokens per minute, and one question
+uses about 5,000 to 6,000 (the SQL prompt alone is about 4,950), so roughly one question
+fits in each minute. Gemini's free tier (250,000 tokens per minute) needs no pause.
 The forced failure (proves the fallback with a real error, not a pretend one):
     python scripts/smoke_test.py --chain "groq:no-such-model,gemini:gemini-3.5-flash-lite"
                                  --label forced --only 1        (all on one line)
@@ -40,11 +44,11 @@ QUESTIONS = [
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--chain", default="", help='e.g. "groq:llama-3.3-70b-versatile" (default: from .env)')
+    ap.add_argument("--chain", default="", help='e.g. "groq:openai/gpt-oss-120b" (default: from .env)')
     ap.add_argument("--label", default="run")
     ap.add_argument("--only", type=int, default=0, help="ask only the first N questions")
     ap.add_argument("--pause", type=float, default=0.0, help="seconds to wait between questions "
-                    "(use 20 to 30 for a free tier with a tokens-per-minute limit)")
+                    "(use 60 for Groq's free tier: 8,000 tokens per minute is about one question)")
     args = ap.parse_args()
     if args.chain:
         config.PROVIDER_CHAIN[:] = [c.strip() for c in args.chain.split(",") if c.strip()]

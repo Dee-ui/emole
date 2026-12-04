@@ -15,13 +15,23 @@ How the chain works, in plain words:
   3. If its key is wrong or the model name does not exist, mark it cooling down for
      ten minutes (it will not fix itself) and print one warning naming the provider
      and the error number, never the key.
-  4. If every provider fails, raise AllProvidersBusy. Step 4's website turns that into
+  4. If it answers but the answer is empty (a reasoning model can spend its whole output
+     cap thinking), try the next provider at once WITHOUT resting this one: the next
+     question may be fine (decision E-79).
+  5. If every provider fails, raise AllProvidersBusy. Step 4's website turns that into
      the polite "the demo is full today" message.
 
-Every call is recorded (provider, model, tokens read and written, seconds), so the
-terminal can print a "[speed]" line and the question log can say who answered.
+Reasoning models (Groq's openai/gpt-oss-120b, Gemini 3.x): only message.content, the final
+answer, is ever used. Groq returns gpt-oss's thinking in a separate "reasoning" field that
+this file never reads; a <think>...</think> block (the "raw" style some other models use)
+is cut out as well, so thinking can never reach an answer.
+
+Every call is recorded (provider, model, tokens read and written, seconds), and so is
+every FAILED call, so the terminal's "[speed]" line shows where time went even when a
+provider timed out (decision E-82). The question log can say who answered.
 """
 import os
+import re
 import sys
 import threading
 import time
@@ -42,7 +52,8 @@ _clients = {}
 
 
 class ProviderError(Exception):
-    """One provider failed. kind: 'busy' (try again soon) or 'broken' (fix the settings)."""
+    """One provider failed. kind: 'busy' (rest a minute), 'broken' (rest ten minutes: fix the
+    settings) or 'skip' (no rest: only this answer failed, for example an empty reply)."""
 
     def __init__(self, message: str, kind: str = "busy", retry_after: float = None):
         super().__init__(message)
@@ -94,7 +105,7 @@ def chain() -> list:
 
 
 def describe_chain() -> str:
-    """'groq:llama-3.3-70b-versatile (key set) -> gemini:... (KEY MISSING)', never the key."""
+    """'groq:openai/gpt-oss-120b (key set) -> gemini:... (KEY MISSING in .env)', never the key."""
     parts = []
     for link in chain():
         spec = config.PROVIDERS[link.provider]
@@ -156,6 +167,9 @@ def _send_ollama(link, messages, temperature, max_tokens, stop):
     return field("message")["content"].strip(), usage
 
 
+THINK = re.compile(r"<think>.*?</think>", re.S | re.I)
+
+
 def _send_openai(link, messages, temperature, max_tokens, stop):
     import openai
     spec = config.PROVIDERS[link.provider]
@@ -171,9 +185,12 @@ def _send_openai(link, messages, temperature, max_tokens, stop):
     if spec.get("temperature", True):
         kwargs["temperature"] = temperature
     if max_tokens:
-        kwargs["max_tokens"] = max(max_tokens, config.HOSTED_MIN_TOKENS)
+        kwargs[spec.get("token_param", "max_tokens")] = max(max_tokens, config.HOSTED_MIN_TOKENS)
     if stop:
         kwargs["stop"] = stop
+    effort = config.REASONING_EFFORT.get(link.name)
+    if effort:                                    # sent only when set (decision E-81)
+        kwargs["reasoning_effort"] = effort
     try:
         resp = client.chat.completions.create(**kwargs)
     except openai.RateLimitError as e:          # 429: too many requests, or out of quota
@@ -190,12 +207,19 @@ def _send_openai(link, messages, temperature, max_tokens, stop):
         raise ProviderError(f"model {link.model!r} not found (404)", kind="broken") from e
     except openai.APIStatusError as e:          # 400 and other refusals
         raise ProviderError(f"request refused ({e.status_code})", kind="broken") from e
-    text = (resp.choices[0].message.content or "").strip() if resp.choices else ""
-    if not text:
-        raise ProviderError("empty reply")
+    choice = resp.choices[0] if resp.choices else None
+    content = (getattr(choice.message, "content", None) or "") if choice else ""
+    text = THINK.sub("", content).strip()       # only the final answer; never any thinking
     u = resp.usage
-    usage = {"prompt_tokens": getattr(u, "prompt_tokens", 0) or 0,
-             "reply_tokens": getattr(u, "completion_tokens", 0) or 0}
+    written = getattr(u, "completion_tokens", 0) or 0
+    if not text:
+        if choice is not None and getattr(choice, "finish_reason", None) == "length":
+            raise ProviderError(f"used its whole output cap ({written:,} tokens) thinking and "
+                                "wrote no answer", kind="skip")
+        raise ProviderError("empty reply", kind="skip")
+    details = getattr(u, "completion_tokens_details", None)
+    usage = {"prompt_tokens": getattr(u, "prompt_tokens", 0) or 0, "reply_tokens": written,
+             "thinking_tokens": getattr(details, "reasoning_tokens", 0) or 0}
     return text, usage
 
 
@@ -229,10 +253,12 @@ def chat(messages, temperature=0.0, max_tokens=None, stop=None, role=None) -> st
         try:
             text, usage = sender(link, messages, temperature, max_tokens, stop)
         except ProviderError as e:
-            rest = config.ERROR_COOLDOWN_SEC if e.kind == "broken" else (
-                e.retry_after or config.RATE_LIMIT_COOLDOWN_SEC)
-            _cooldown[link.name] = time.time() + rest
+            if e.kind != "skip":
+                rest = config.ERROR_COOLDOWN_SEC if e.kind == "broken" else (
+                    e.retry_after or config.RATE_LIMIT_COOLDOWN_SEC)
+                _cooldown[link.name] = time.time() + rest
             attempts.append({"provider": link.name, "error": str(e)})
+            _record(role, link, {}, time.time() - t0, [], failed=str(e))
             if e.kind == "broken" and link.name not in _warned:
                 _warned.add(link.name)
                 print(f"[providers] {link.name} skipped: {e}", file=sys.stderr)
@@ -242,13 +268,15 @@ def chat(messages, temperature=0.0, max_tokens=None, stop=None, role=None) -> st
     raise AllProvidersBusy(attempts)
 
 
-def _record(role, link, usage, wall, attempts):
+def _record(role, link, usage, wall, attempts, failed=None):
     global _counter
     entry = {"role": role, "provider": link.provider, "model": link.model,
              "thread": threading.get_ident(), "wall_s": round(wall, 2),
              "prompt_tokens": usage.get("prompt_tokens", 0), "reply_tokens": usage.get("reply_tokens", 0),
+             "thinking_tokens": usage.get("thinking_tokens", 0),
              "load_s": usage.get("load_s", 0), "prompt_s": usage.get("prompt_s", 0),
-             "reply_s": usage.get("reply_s", 0), "skipped": [a["provider"] for a in attempts]}
+             "reply_s": usage.get("reply_s", 0), "skipped": [a["provider"] for a in attempts],
+             "failed": failed}
     with _lock:
         _counter += 1
         entry["n"] = _counter
@@ -271,14 +299,20 @@ def calls_since(bookmark: int, this_thread_only: bool = True) -> list:
 
 
 def summary(calls: list, total_s: float) -> str:
-    """[speed] 3.1s total | SQL groq:llama-3.3-70b-versatile 1.2s (read 5,210, wrote 61) | ..."""
+    """[speed] 3.1s total | SQL groq:openai/gpt-oss-120b 1.2s (read 4,957, wrote 101) | ...
+    A failed call shows as: follow-up gemini:gemini-3.1-flash-lite FAILED after 30.0s (reason)."""
     parts, model_s = [], 0.0
     for c in calls:
         model_s += c["wall_s"]
+        name = f"{c['role']} {c['provider']}:{c['model']}"
+        if c.get("failed"):
+            parts.append(f"{name} FAILED after {c['wall_s']}s ({c['failed']})")
+            continue
         load = f", LOADING {c['load_s']}s" if c.get("load_s", 0) >= 1 else ""
+        think = f", thinking {c['thinking_tokens']:,}" if c.get("thinking_tokens") else ""
         skipped = f", after skipping {', '.join(c['skipped'])}" if c["skipped"] else ""
-        parts.append(f"{c['role']} {c['provider']}:{c['model']} {c['wall_s']}s (read "
-                     f"{c['prompt_tokens']:,}, wrote {c['reply_tokens']:,}{load}{skipped})")
+        parts.append(f"{name} {c['wall_s']}s (read {c['prompt_tokens']:,}, wrote "
+                     f"{c['reply_tokens']:,}{think}{load}{skipped})")
     if not calls:
         parts.append("no model call (answered in code)")
     other = max(total_s - model_s, 0)
@@ -286,9 +320,10 @@ def summary(calls: list, total_s: float) -> str:
 
 
 def last_provider(calls: list) -> str:
-    """Which provider wrote the SQL (or the last call), for the log."""
-    sql = [c for c in calls if c["role"] == "SQL"]
-    c = (sql or calls or [None])[-1]
+    """Which provider wrote the SQL (or the last call that worked), for the log."""
+    ok = [c for c in calls if not c.get("failed")]
+    sql = [c for c in ok if c["role"] == "SQL"]
+    c = (sql or ok or [None])[-1]
     return f"{c['provider']}:{c['model']}" if c else ""
 
 

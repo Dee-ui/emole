@@ -2,12 +2,14 @@
 
 Run (Ollama running, or keys set for hosted providers):
     python scripts/speed_check.py
-    python scripts/speed_check.py --chain groq:llama-3.3-70b-versatile --note "groq first try"
+    python scripts/speed_check.py --chain groq:openai/gpt-oss-120b --pause 60 --note "groq"
+(--pause 60 for Groq's free tier: 8,000 tokens per minute is about one question.)
 
 It asks four questions in one chat (a question, a follow-up, a chart, the first question
 again) and prints, for every model call: the provider, seconds spent loading the model
-(Ollama), how many prompt tokens were read and how many were written. Then a short
-diagnosis in plain words. Nothing is written to your logs.
+(Ollama), how many prompt tokens were read and how many were written, and any call that
+FAILED (timed out, busy, empty). Then a short diagnosis in plain words. Nothing is
+written to your logs.
 """
 import argparse
 import json
@@ -38,6 +40,9 @@ def ollama_info():
 
 def print_calls(calls):
     for c in calls:
+        if c.get("failed"):
+            print(f"      {c['role']:<14} {c['provider']:<7} {c['wall_s']:>6}s  FAILED: {c['failed']}")
+            continue
         load = f"LOAD {c['load_s']:>5}s  " if c.get("load_s", 0) >= 1 else "             "
         rate = c["reply_tokens"] / c["reply_s"] if c.get("reply_s") else 0
         speed = f" ({rate:.1f} tok/s)" if rate else ""
@@ -47,8 +52,10 @@ def print_calls(calls):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--chain", default="")
+    ap.add_argument("--chain", default="", help='e.g. "groq:openai/gpt-oss-120b" (default: from .env)')
     ap.add_argument("--note", default="")
+    ap.add_argument("--pause", type=float, default=0.0, help="seconds to wait between questions "
+                    "(use 60 for Groq's free tier: 8,000 tokens per minute is about one question)")
     args = ap.parse_args()
     if args.chain:
         config.PROVIDER_CHAIN[:] = [c.strip() for c in args.chain.split(",") if c.strip()]
@@ -85,6 +92,8 @@ def main():
         print_calls(calls)
         if out["kind"] in ("text", "chart", "no_data"):
             history.append(out.get("resolved") or q)
+        if args.pause and i < len(QUESTIONS):
+            time.sleep(args.pause)
 
     print(f"\nAverage per question: {sum(totals) / len(totals):.1f}s "
           f"(slowest {max(totals):.1f}s, fastest {min(totals):.1f}s)")
@@ -100,7 +109,11 @@ def main():
     skipped = [c for c in all_calls if c["skipped"]]
     if skipped:
         print(f"- {len(skipped)} call(s) fell back to the next provider: {skipped[0]['skipped']}.")
-    if not (reloads or big or skipped):
+    failed = [c for c in all_calls if c.get("failed")]
+    if failed:
+        print(f"- {len(failed)} call(s) FAILED, first: {failed[0]['provider']}:{failed[0]['model']} "
+              f"({failed[0]['failed']}). For Groq, try --pause 60.")
+    if not (reloads or big or skipped or failed):
         print("- No problems found.")
 
 

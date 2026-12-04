@@ -1,10 +1,10 @@
 # PROJECT_STATE.md
 
-**Last updated:** 23 November 2026, Step 2 delivered (the engine, 147 offline tests passing). Waiting for the owner's runs with real models (Ollama, Groq, Gemini) and the forced-failure test; their results go into a Step 2 close-out, as in Step 1.
+**Last updated:** 29 November 2026, Step 2 close-out delivered (guide `docs/steps/step2_closeout.md`). The owner's real-model runs are scored (section 5.7), the provider facts are dated (5.8), and the fixes that Step 3 needs are in (E-78 to E-94); 172 offline tests pass. Step 3 starts after `v0.2.1-step2` is tagged.
 **Project:** Emolé ("Immy"), an expert on Movement, Output, Life and Energy
 **Repository:** https://github.com/Dee-ui/emole (public)
 **Local path:** `C:\Users\Dauda Agbonoga\Documents\Projects\Project Emole`
-**Tags:** `v0.1.0-step1`, `v0.1.1-step1` (pushed); `v0.2.0-step2` (to be pushed by the owner after the Step 2 PR is merged)
+**Tags:** `v0.1.0-step1`, `v0.1.1-step1`, `v0.2.0-step2` (pushed; Step 2 was squash-merged as PR #3, commit `be664a5`); `v0.2.1-step2` (to be pushed by the owner after the close-out PR from `step-02b-closeout` is merged)
 **Live demo:** not yet (Step 5)
 
 ---
@@ -29,7 +29,7 @@ built, why every choice was made, what was verified, and what remains open.
 | Front door | `emole.pipeline.engine.ask(question, history)`, used by the terminal chat now and by the evaluator (Step 3) and website (Step 4) later |
 | Built from | A port of the owner's earlier private build (patterns only; no data, scores, history or branding from it) |
 | Data | Public only: Our World in Data (13 columns) and the World Bank (4 columns), in one DuckDB table `country_year`: 13,328 rows, 238 countries and territories, 1970 to 2025 |
-| Models | local and team: Ollama `qwen2.5:7b-instruct`; public: Groq `llama-3.3-70b-versatile`, then Gemini `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite` (order to be set by Step 3) |
+| Models | local and team: Ollama `qwen2.5:7b-instruct`; public: Groq `openai/gpt-oss-120b`, then Gemini `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite` (order to be set by Step 3). IDs and limits confirmed 27 and 29 Nov 2026 (5.8) |
 | Platform | Windows laptop, VS Code, PowerShell, Python 3.11.9 in `.venv`; Intel Core Ultra 7 265H, about 32 GB RAM, no NVIDIA |
 | Owner | Dauda Agbonoga ("R&D"), GitHub `Dee-ui`, LinkedIn `dauda-agbonoga`, X `iam_the_Dee_ui` |
 | Secrets | `.env` only (git-ignored), blocked at commit time by `scripts/check_no_secrets.py`; code only ever says whether a key is set, never its value |
@@ -37,10 +37,17 @@ built, why every choice was made, what was verified, and what remains open.
 
 **Step 2 headline:** Emolé's engine. One front door, `engine.ask()`, turns a question into
 a checked answer: place names are matched in code, one SQL query is written by a model
-from a chain of providers (local Ollama, or Groq then Gemini), five code checks fix or
-reject the query before it runs read-only, and the sentence passes a number check and a
-no-causation check, with coverage notes written by code. 147 offline tests pass with a
-stand-in model. Real models have not run yet (the workspace has no keys and no Ollama).
+from a chain of providers (local Ollama, or Groq then Gemini), six code checks fix or
+reject the query before it runs read-only, and the sentence passes a number check, a
+no-causation check and a direction check, with coverage and cause notes written by code.
+
+**Step 2 close-out headline:** four real models answered the same 15 questions on
+29 November 2026. Groq gpt-oss-120b: 13 correct, 2 partly, 0 wrong, 2.9 s on average.
+Gemini 3.5 Flash-Lite: 12, 3, 0, 5.4 s. Gemini 3.1 Flash-Lite: 13, 1, 1, 6.4 s. Ollama
+qwen2.5 7B on the laptop: 12, 2, 1, 15.5 s. The core figures (population, ECOWAS total,
+West Africa electricity, continents, per person) were identical on all four. Every wrong
+or partly right answer has a recorded cause (5.7), and the fixes Step 3 needs to run
+fairly are in. 172 offline tests pass.
 
 ---
 
@@ -60,7 +67,7 @@ numbers side by side and never claims that one caused another.
 | Step | Content | Status |
 |---|---|---|
 | 1 | Foundations and data: repo, sources, build, coverage, data dictionary, tests | **Complete.** `v0.1.0-step1` and close-out `v0.1.1-step1` merged and tagged |
-| 2 | Port the engine: SQL pipeline, checks, provider chain (Ollama, Groq, Gemini) | **Delivered** (guide `docs/steps/step2.md`). Owner: apply, run tests, run the smoke list on 3 providers and the forced failure, merge, tag `v0.2.0-step2`, send results for the close-out |
+| 2 | Port the engine: SQL pipeline, checks, provider chain (Ollama, Groq, Gemini) | **Complete.** `v0.2.0-step2` merged and tagged; close-out (`step2_closeout.md`) delivered, to be tagged `v0.2.1-step2` |
 | 3 | Evaluation and safety: test set, providers compared, injection suite, threat model, CI | Not started |
 | 4 | Website, voice and orb: three modes, garden look, pronunciation | Not started |
 | 5 | Packaging and deployment: Docker, Render, README, `v1.0.0` | Not started |
@@ -150,22 +157,44 @@ numbers side by side and never claims that one caused another.
 
 | ID | Decision | Reason |
 |---|---|---|
-| E-62 | The engine lives in `src/emole/pipeline/` (13 modules), imported as `emole.pipeline.*`; scripts are thin wrappers (`scripts/chat.py`, `smoke_test.py`, `speed_check.py`, `review_log.py`, `prompt_size.py`) | Same package rule as E-31; no `sys.path` edits as in the earlier build |
+| E-62 | The engine lives in `src/emole/pipeline/` (16 modules plus `__init__.py`), imported as `emole.pipeline.*`; scripts are thin wrappers (`scripts/chat.py`, `smoke_test.py`, `speed_check.py`, `review_log.py`, `prompt_size.py`, and since the close-out `check_providers.py`, E-89) | Same package rule as E-31; no `sys.path` edits as in the earlier build. `__init__.py` makes the folder a regular package like `emole/` and `emole/data/` (without it Python treats it as a "namespace package"; that still works, and was checked, but is not what was intended) |
 | E-63 | Temperature 0 for SQL on Ollama and Groq; **no temperature sent to Gemini**; hosted models get at least 2,048 output tokens | Checked 23 Nov 2026: Google lists temperature as deprecated and ignored for Gemini 3.5 Flash-Lite and advises leaving it at the default for Gemini 3; Gemini 3 thinking cannot be switched off and uses output tokens. Changes Context 6.1 "temperature 0" for Gemini only (PL-020) |
 | E-64 | The weighted group rules are stored in the database as macros `pop_avg(column)` and `gdp_avg(column)` (BUILD_VERSION 2); `pop_avg(total / population)` gives a group's per-person figure | Answers Q-09. The maths is written once (`groupmath.py`), short for the model, and checked in code |
 | E-65 | Place names (countries, nicknames, adjectives, regions, blocs, income groups, "the world") are matched in code (`names.py`) and given to the model as NAME HINTS with exact codes; an unknown capitalised name gets "I don't recognise ..." with suggestions and no model call | A name match is right or wrong; code is never tired. Saves a model call on typos |
 | E-66 | Provider chain: a provider that says busy (429, out of quota, timeout, 5xx) rests 60 s or as long as it asks; a broken one (wrong key, unknown model, refused request) rests 10 min and prints one warning naming the provider and error number; resting providers are tried last, not never; when all fail, `AllProvidersBusy` (public mode says "every model I use is busy, try again in a minute") | Free quotas are shared; the website (Step 4) turns the error into "the demo is full today". Trying resting providers last means starting Ollama fixes the next question at once |
-| E-67 | Default public chain: `groq:llama-3.3-70b-versatile`, `gemini:gemini-3.5-flash-lite`, `gemini:gemini-3.1-flash-lite`; any chain can be set in `.env` (`EMOLE_PROVIDER_CHAIN`) | Llama 3.3 70B is Groq's general model without hidden reasoning (the gpt-oss models reason first and spend output tokens on it). Model IDs checked in Google's docs on 23 Nov 2026; **the owner confirms IDs and limits in his consoles (Q-13)**. Step 3 decides the order by accuracy, then speed (E-12) |
+| E-67 | Default public chain: `groq:openai/gpt-oss-120b`, `gemini:gemini-3.5-flash-lite`, `gemini:gemini-3.1-flash-lite`; any chain can be set in `.env` (`EMOLE_PROVIDER_CHAIN`, E-78) | **Rewritten in the close-out.** Llama 3.3 70B, the model first chosen here, was retired by Groq on 16 Aug 2026. `openai/gpt-oss-120b` is Groq's production replacement; it reasons before answering, and Groq keeps that thinking out of the answer but counts it as written tokens (E-79). IDs and limits were confirmed by the owner on 27 and 29 Nov 2026 (5.8). Step 3 decides the order by accuracy, then speed (E-12) |
 | E-68 | Prompt size measured, not cut: 18,044 characters, about 4,500 tokens (characters / 4), 22 worked examples; Ollama context 12,288 tokens; exact counts come from the providers on each call. `tiktoken` not used | E-13. tiktoken downloads its encoding file the first time it runs, a network dependency for one estimate |
 | E-69 | Rankings of "countries" include territories (as World Bank rankings include Hong Kong and Macao); each ranked row shows its name | Answers Q-08. Step 3 tests whether it confuses answers; the fallback is to skip the 21 rows with no World Bank region |
-| E-70 | Greetings, thanks, "who are you" and opinion or blame questions are answered by code, with no model call; NO_SQL from the model leads to a short chat reply whose numbers must come from DATA FACTS | Fixed wording for the introduction (E-54); no political verdicts (E-25); no wasted quota |
-| E-71 | Five code checks before a query runs: names (hard), group maths (hard, fixed in code), per person (hard, fixed in code), latest year (soft, fixed in code), rankings use countries (soft). Hard checks must pass; soft checks only ask for a repair while one is left; one model repair at most | The earlier build's pattern (instant fixes first, one repair, soft checks never block), rebuilt for this data |
+| E-70 | Greetings, thanks, "who are you" and opinion or blame questions are answered by code, with no model call; NO_SQL from the model leads to a short chat reply whose numbers must come from DATA FACTS | Fixed wording for the introduction (E-54); no political verdicts (E-25); no wasted quota. Since E-84 they are checked before the follow-up step too |
+| E-71 | Five code checks before a query runs: names (hard), group maths (hard, fixed in code), per person (hard, fixed in code), latest year (soft, fixed in code), rankings use countries (soft). Hard checks must pass; soft checks only ask for a repair while one is left; one model repair at most | The earlier build's pattern (instant fixes first, one repair, soft checks never block), rebuilt for this data. A sixth, "no joins" (hard), was added in the close-out (E-85) |
 | E-72 | Code adds the notes, never the model: group coverage ("based on 16 of 17 Western Africa countries with data for 2024 (population-weighted average)"), "total of countries with data" for world figures, the aviation caveat, and "X data ends in YEAR" | E-05, E-06, E-09. A country counts only with the value AND its weight, the same rule as `groupmath.py` |
 | E-73 | Sentences: one-value answers for one country and year use a fixed sentence per column (17 in `columns.py`); model sentences must pass the number check, a full-sentence check, a no-causation check and a no-verdict check, get one rewrite with the reason, then fall back to a code template | E-25 made checkable. Quick sentences save a model call |
 | E-74 | Charts are yearly only (the earlier build's month, quarter and week logic was removed, not kept); several countries over time = lines; one country with several measures = one small chart per measure with its own unit; rankings = bars without a legend; units on every axis | The data is annual; measures with different units cannot share an axis |
 | E-75 | Worked examples use years from the database (`{broad:column}`), and answer examples use real values from the 15 Nov build | Examples never go stale and never show invented numbers (E-10) |
 | E-76 | Step 2 tests: a stand-in model returns scripted SQL and sentences (no keys, no network); the fixture database for logic; the REAL snapshot only to prove every worked example runs and passes the checks (no assertions on its values) | Context rule 6; CI stays offline; examples are guaranteed valid on the real table |
 | E-77 | Smoke-test reports (`logs/smoke_*.md`) are copied into `docs/evidence/step2/` when they back a post | E-58: logs are git-ignored, evidence is public |
+
+### Step 2 close-out (27 to 29 November 2026)
+
+| ID | Decision | Reason |
+|---|---|---|
+| E-78 | `EMOLE_PROVIDER_CHAIN` in `.env` replaces the mode's default chain in **every** mode (local, team and public). Written in `config.py` and `.env.example`. In local mode the "busy" message names Ollama only when Ollama is in the chain | The owner's runs showed the rule was not written anywhere: a chain left in `.env` silently overrides local mode |
+| E-79 | Reasoning models: only `message.content`, the final answer, is used; Groq returns gpt-oss's thinking in a separate `reasoning` field that the code never reads, and any `<think>...</think>` block is cut out. An empty answer (including thinking that used the whole output cap, `finish_reason` "length") is a new error kind, **skip**: the next provider answers at once and the first one does not rest. The cap stays 2,048 | Before, an empty reply counted as "busy" and rested the provider 60 s for every later question. 2,048 is not raised because on Groq's free tier the SQL prompt (about 4,950 tokens) plus the cap must stay under 8,000 tokens a minute, in case Groq counts the cap against the limit (not confirmed in its docs, so kept safe) |
+| E-80 | The output cap is sent under each provider's own name: Groq `max_completion_tokens`; Gemini and OpenRouter `max_tokens` (`token_param` in `config.PROVIDERS`) | Groq's API reference (read 29 Nov 2026) marks `max_tokens` deprecated in favour of `max_completion_tokens`. Google's OpenAI-compatibility page documents `max_tokens` (`max_completion_tokens` is listed as an alias only on Vertex AI, which Emolé does not use), so Gemini keeps what was proven in the smoke runs |
+| E-81 | Optional reasoning effort per `provider:model` (`config.REASONING_EFFORT`, or `EMOLE_REASONING_EFFORT` in `.env`, e.g. `groq:openai/gpt-oss-120b=low`), sent only when set. Empty by default | The owner's request. Step 3 measures the values; until then each model keeps its default (gpt-oss: medium, per Groq's API reference) |
+| E-82 | Every FAILED model call is recorded and shown in the `[speed]` line ("follow-up gemini:gemini-3.1-flash-lite FAILED after 30.0s (no answer within 30s or no connection)"); a failed call never counts as the provider that answered | Gemini 3.1's follow-up timeout and its failed answer call (Q6) left no trace: 31.2 s showed only as "other". Step 3 must see every failure |
+| E-83 | The follow-up rewrite sees only the LAST earlier question (stored already rewritten, so it carries everything needed). If the rewrite fails and the message names no measure ("and Kenya?"), Emolé replies with kind `unclear` and asks for the full question instead of guessing | Ollama merged two earlier questions into one, in both runs (5.7, Q8). Gemini 3.1's timed-out rewrite let "and Kenya?" reach the SQL step, and the model guessed a different measure |
+| E-84 | Greetings, "who are you" and opinion requests are answered before the follow-up step; thanks is still checked after it | All four runs spent a follow-up call on "Who are you?" (Q9). Thanks stays after, so "great, and Kenya" is still read as a follow-up |
+| E-85 | Sixth code check, **no joins** (hard): the query must read the one table once, with no JOIN and no second table after a comma in FROM. Found with DuckDB's own SQL parser (`json_serialize_sql`), which reads and runs nothing; every worked example passes it | E-04 made checkable. Ollama's cross join put DR Congo's life expectancy under a column named for Kenya. A join that survives the one repair never runs ("I couldn't turn that into a working query") |
+| E-86 | Direction check on model sentences: "rose / increased / grew ... from X to Y" with X above Y, or "fell / decreased / dropped ... from X to Y" with X below Y, gets one rewrite, then the template. Years are not read as values | Groq wrote "increased from 7,786,144 to 5,212,264" in both runs (Q13) and every number was right, so the number check could not catch it |
+| E-87 | A cause question ("did X cause Y", "why", "led to", "due to", "impact of") gets a note written by code: "These figures show how the measures moved side by side; they cannot show that one caused the other." | E-25. Only one of the six full runs said it by itself (Groq, 27 Nov) |
+| E-88 | `responder.tidy` cleans the typography of every model sentence before its checks: em dash to comma, en dash and odd hyphens to "-", odd spaces to normal spaces, "9.0 %" to "9.0%". The code template adds "%" to every `_pct` value | The no-em-dash rule (section 8) and the smoke runs' style. The template is code, so it must be right: Gemini 3.1's template answer showed "GDP growth: 8.5" |
+| E-89 | `scripts/check_providers.py` (written by the owner, standard library only) is the first step before trusting any model ID or free limit: it lists the models each key can see, sends one tiny request per model, and prints Groq's limits from its response headers. It says only "key set" or "KEY MISSING". Defaults: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, both Flash-Lites | Rule E-27 (D-72) in code. On 29 Nov it found the retired Llama model. The retired model was taken out of the defaults; `.env` is read from the project folder wherever the script is run from |
+| E-90 | The repository secrets test scans the files Git tracks or would add (`git ls-files --cached --others --exclude-standard`); without Git it walks the folder, skipping `.env`, caches, logs and charts | The owner's run: the old test walked every file and found his real key in `.env`. That was the test's scope, not a leak: `.env` is git-ignored and never committed. The test now asks the real question: could a key reach GitHub? |
+| E-91 | The terminal chat warms Ollama up in the FOREGROUND ("Loading the local model ...", then "Ready."), Ctrl+C skips it | The background warm-up printed its "[speed]" line in the middle of the owner's typing. A cold laptop start took 134.7 s to warm up, then 2.4 s once loaded (owner's figures) |
+| E-92 | The hosted timeout stays 30 s (the timeout worked; the silent failure was the bug, fixed in E-82 and E-83). Groq's rate-limit headers other than `retry-after` are left to Step 3's rate-aware runner | Groq sends `retry-after` only on a 429, and the chain already obeys it. Pacing ahead of the limit with `x-ratelimit-remaining-tokens` belongs to whatever runs many questions in a row (the evaluator, then the website) |
+| E-93 | Close-out rule (agreed for this close-out, proposed by the owner): fix now what Step 3 needs to run fairly (gpt-oss handling, configuration, docs), plus correctness bugs with a clear cause and a small, safe fix. Everything else stays a known issue for Step 3, with the smoke reports as the "before" | Step 3 measures this code. Fixing a cause we can see is cheap; tuning wording without a test set would be guessing |
+| E-94 | The seven smoke reports of 27 and 29 Nov and their hand scores (`docs/evidence/step2/SCORES.md`) are Step 3's "before". Scoring rule: correct = right rows and every statement true; partly = right data, misleading wording (direction, unit, year, range); wrong = wrong data or wrong question | A written rule, applied the same way to every model, so Step 3's "after" can be compared fairly |
 
 ---
 
@@ -283,14 +312,102 @@ Notes from the review (no flag, but Step 2 must handle them):
 
 **Not tested in the workspace (no keys, no Ollama, no internet to the providers):** any real model's SQL or sentences, real response times, real token counts, real rate limits, the warm-up on a real Ollama, and the real forced failure. These are the owner's runs (guide Part 6).
 
-### 5.7 Real-model smoke runs (to be filled from the owner's results)
+### 5.7 Real-model smoke runs (owner's laptop, 27 and 29 November 2026)
 
-| Provider and model | Questions answered correctly | Average seconds | Prompt tokens (exact) | Fixes in code | Repairs | Notes |
-|---|---|---|---|---|---|---|
-| ollama:qwen2.5:7b-instruct | (pending) | | | | | |
-| groq:llama-3.3-70b-versatile | (pending) | | | | | |
-| gemini:gemini-3.5-flash-lite | (pending) | | | | | |
-| forced failure: groq:no-such-model then gemini | (pending) | | | | | |
+The same 15 questions, one provider at a time (`scripts/smoke_test.py`), with the code
+tagged `v0.2.0-step2`. Each answer was scored by hand against the real table (rule E-94);
+every true value and every answer that was not fully correct is in
+`docs/evidence/step2/SCORES.md`. Token counts are the providers' own.
+
+| Provider and model (run) | Correct / partly / wrong | Average s (median, slowest) | SQL prompt read, exact tokens | Tokens for the 15 questions (read + written) | Fixes in code | Repairs | Notes |
+|---|---|---|---|---|---|---|---|
+| groq:openai/gpt-oss-120b (29 Nov 08:53, `--pause 60`) | 13 / 2 / 0 | 2.9 (3.0, 9.1) | 4,946 to 4,974 | 67,754 + 4,796 = 72,550 (23 calls) | 0 | 0 | Q13 "increased" for a fall (E-86); Q14 range left out 2020's -0.3% |
+| gemini:gemini-3.5-flash-lite (29 Nov 08:57) | 12 / 3 / 0 | 5.4 (3.5, 15.0) | 5,269 to 5,298 | 71,400 + 1,107 = 72,507 (23 calls) | 0 | 0 | Q3, Q6, Q14 without % signs (Step 3) |
+| gemini:gemini-3.1-flash-lite (29 Nov 09:02) | 13 / 1 / 1 | 6.4 (3.4, 34.6) | 5,269 to 5,298 | 71,164 + 1,029 = 72,193 (22 calls, 2 failed calls not recorded) | 0 | 0 | Q8 follow-up timed out at 30 s silently, wrong question answered (E-82, E-83); Q6 template without % (E-88) |
+| ollama:qwen2.5:7b-instruct (29 Nov 08:33) | 12 / 2 / 1 | 15.5 (14.2, 47.7) | 5,106 to 5,145 | 71,034 + 1,235 = 72,269 (24 calls) | 0 | 0 | Q8 merged rewrite, cross join, DR Congo's 61.90 given as Kenya's (E-83, E-85); Q6 range, Q14 year |
+| forced failure: groq:no-such-model, then gemini 3.5 (29 Nov 09:06) | 1 / 0 / 0 | 8.6 | 5,282 | 5,309 | 0 | 0 | Real 404, Groq rested 600 s (595 s left when the report was written), Gemini answered; screenshot PL-024 |
+| earlier: groq:openai/gpt-oss-120b (27 Nov 13:21) | 14 / 1 / 0 | 2.5 (2.6, 7.1) | 4,946 to 4,974 | 67,754 + 4,860 = 72,614 | 0 | 0 | Same Q13 wording |
+| earlier: ollama:qwen2.5:7b-instruct (27 Nov 13:06) | 12 / 2 / 1 | 13.2 (12.9, 39.3) | 5,106 to 5,145 | 71,034 + 1,176 = 72,210 | 0 | 0 | Same Q8 cross join and 61.90 |
+
+What the runs showed:
+- **The core figures were identical on every model:** Nigeria 227,882,945 (2023); ECOWAS
+  382,891,314 (2025, 12 of 12); West Africa electricity 60.3% (2024, 16 of 17); continents
+  Europe 79.4, Oceania 78.7, Americas 77.1, Asia 74.4, Africa 64.2 (2023); Kenya 0.09 and
+  Nigeria 0.02 air passengers per person (2023); Ghana 65.5 and Kenya 63.6 years (2023)
+  wherever the follow-up worked. The database computes the numbers, so a model can only
+  get the wording or the query wrong, not the arithmetic.
+- **All 48 SQL queries of the four full runs passed the checks first time:** no instant
+  fix and no repair. One should not have passed (the cross join), hence E-85.
+- **The prompt estimate is low:** characters / 4 gives 4,511 tokens; the providers count
+  4,946 to 5,298 (10% to 17% more). The estimate stays a rough guide only (E-68).
+- **gpt-oss thinks:** it wrote a median 175 tokens per SQL query against 42 to 46 for the
+  others, about 130 tokens of thinking that Groq counts but keeps out of the answer.
+- **Speed:** Groq 2.9 s, Gemini 3.5 5.4 s, Gemini 3.1 6.4 s, Ollama 15.5 s on average.
+  Ollama's warm-up after switching the laptop on took 134.7 s; once the model was
+  loaded, the owner measured 2.4 s.
+- **Free-tier maths:** 13 of the 15 questions call a model, about 5,580 Groq tokens each.
+  Groq's 200,000 tokens a day is about 35 questions a day, and 8,000 a minute is about one
+  question a minute (`--pause 60`). Gemini makes about 1.8 calls per question, so 500
+  requests a day is about 280 questions a day for each Flash-Lite model.
+
+### 5.8 Provider facts, dated (Q-13 and Q-16 closed)
+
+**Groq** (owner's console screenshots, 29 Nov 2026; Groq's docs read 29 Nov 2026)
+- Free plan, per model and per organisation: `openai/gpt-oss-120b` 30 requests a minute,
+  1,000 a day, 8,000 tokens a minute, 200,000 tokens a day. `openai/gpt-oss-20b` and
+  `qwen/qwen3.8-27b` (preview) have the same limits. `openai/gpt-oss-safeguard-20b` has
+  3 requests and 2,000 tokens a minute.
+- `llama-3.3-70b-versatile` and `llama-3.1-8b-instant`: deprecation announced 17 Jun 2026,
+  shut down 16 Aug 2026. Groq names `openai/gpt-oss-120b` as the replacement for Llama 3.3
+  70B (the deprecation notice also names a Qwen 27B model). The owner's checker confirmed
+  the shutdown on 29 Nov (PL-026).
+- gpt-oss returns its thinking in `message.reasoning`, never in `message.content`;
+  `include_reasoning` is supported, `reasoning_format` is not; `reasoning_effort` accepts
+  low, medium and high, default medium. Values a model does not support get HTTP 400.
+- `max_tokens` is deprecated in favour of `max_completion_tokens` (default 1,024).
+- Rate-limit headers: `retry-after` only on a 429; `x-ratelimit-limit-requests` (per day),
+  `x-ratelimit-limit-tokens` (per minute), and the matching `remaining` and `reset`
+  headers on every response.
+
+**Gemini** (Google's docs read 23 Nov 2026; IDs and limits confirmed in the owner's AI
+Studio on 27 and 29 Nov 2026)
+- `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite`: 15 requests a minute, 250,000
+  tokens a minute and 500 requests a day each, per project. Daily limits reset at midnight
+  Pacific time (9 am in Nigeria). `gemini-3.1-flash-lite` shuts down on 7 May 2027; the
+  3.1 Flash-Lite preview was shut on 25 May 2026.
+- Gemini 3 models always think (it cannot be switched off), and 3.5 Flash-Lite ignores
+  temperature (E-63). The OpenAI-compatible endpoint documents `max_tokens` and maps
+  `reasoning_effort` (minimal, low, medium, high) to Gemini's thinking levels (read
+  29 Nov 2026).
+
+### 5.9 Step 2 close-out verified in the build workspace (Linux, Python 3.11, 29 November 2026)
+
+- **Tests:** 172 passed offline (147 kept, 25 new); `ruff check .` clean; secrets scan
+  clean. The SQL prompt is unchanged (e2.0, 18,044 characters, 22 worked examples).
+- **New tests cover:** Groq requests (`max_completion_tokens`, no `max_tokens`, no
+  reasoning effort unless set, effort only for the named model); only the final answer
+  used and a `<think>` block removed; thinking that uses the whole cap moves on to the
+  next provider without resting; failed calls in the `[speed]` line; the follow-up rewrite
+  shown only the last question; a failed rewrite asking for the full question, or running
+  the message as it is when it names a measure; identity after history with no model call;
+  a cross join sent back for repair, and a join that survives the repair never running;
+  the direction check and its one rewrite; tidy; the template's % signs; the cause note;
+  the checker's `.env` reader, verdicts and "KEY MISSING" wording.
+- **Replay of the real answers:** the 7 reports were run through the new checks. The
+  direction check flags Groq's Q13 in both Groq runs; the join check flags Ollama's Q8 SQL
+  in both Ollama runs; the cause note is added to Q14 in every run; no other answer is
+  flagged.
+- **Found in the repository:** two Step 2 files were not in the branch:
+  `src/emole/pipeline/__init__.py` and the Step 2 `.env.example`. Without the first,
+  Python treats the folder as a "namespace package": tests pass, and a normal wheel build
+  still includes all 16 engine modules (checked here both ways), so nothing was broken.
+  It is restored so the folder is a regular package like the others. The second never
+  reached Git, so the chain and Ollama lines were missing from the template. Both are
+  restored by the close-out.
+
+**Not tested in the workspace:** any real model with the close-out code. Whether the
+last-question-only rewrite stops Ollama's merge, and how gpt-oss-120b answers after the
+direction check, need the owner's short re-run (close-out guide, Step 5).
 
 ---
 
@@ -309,21 +426,24 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── processed/                  committed snapshot (BUILD_VERSION 2 after the owner's rebuild)
 │   └── emole.duckdb                the database, with the pop_avg and gdp_avg macros (git-ignored)
 ├── docs/
-│   ├── PROJECT_STATE.md, POST_LOG.md (PL-001 to PL-025), DATA.md, coverage_report.md
-│   ├── evidence/                   post evidence (README with the rules; step1/, step2/)
-│   └── steps/                      step1.md, step1_closeout.md, step2.md
+│   ├── PROJECT_STATE.md, POST_LOG.md (PL-001 to PL-034), DATA.md, coverage_report.md
+│   ├── evidence/                   post evidence (README with the rules; step1/, step2/ with the
+│   │                               smoke reports, SCORES.md and the PL-024 screenshot)
+│   └── steps/                      step1.md, step1_closeout.md, step2.md, step2_closeout.md
 ├── scripts/
 │   ├── build_data.py, coverage_report.py, check_no_secrets.py, make_m49_reference.py   (Step 1)
 │   ├── chat.py                     talk to Emolé in the terminal
 │   ├── smoke_test.py               15 everyday questions on a chosen provider, report saved
 │   ├── speed_check.py              where the time goes, per model call
 │   ├── review_log.py               the questions that went wrong
-│   └── prompt_size.py              measures the SQL prompt
+│   ├── prompt_size.py              measures the SQL prompt
+│   └── check_providers.py          which models each key can use, and Groq's limits (E-89)
 ├── src/emole/
 │   ├── config.py                   paths and settings (Step 2 section: modes, providers, speed)
 │   ├── groupmath.py                group rules in Python and SQL, plus the database macros
 │   ├── data/                       the build (Step 1)
 │   └── pipeline/                   the engine (Step 2)
+│       ├── __init__.py             marks the folder as a package (E-62)
 │       ├── engine.py               ask(): the one front door
 │       ├── llm.py                  the provider chain (Ollama, Groq, Gemini, OpenRouter)
 │       ├── names.py                place names to exact codes, in code
@@ -332,15 +452,15 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │       ├── columns.py              words, labels and fixed sentences for the 17 measures
 │       ├── prompts.py              all prompt text and the worked examples
 │       ├── nl_to_sql.py            question to SQL, and the one repair
-│       ├── checks.py               the five checks and the instant fixes
+│       ├── checks.py               the six checks and the instant fixes
 │       ├── executor.py             runs SQL safely (5 layers)
-│       ├── notes.py                coverage, aviation and latest-year notes
-│       ├── responder.py            sentences and their checks; greetings and opinions
+│       ├── notes.py                coverage, aviation, latest-year and cause notes
+│       ├── responder.py            sentences, tidy and their checks; greetings and opinions
 │       ├── visualizer.py           text or chart, and the chart
 │       ├── followup.py             follow-up questions
 │       ├── query_log.py            the question log (no rows, no keys)
 │       └── chatbot.py              the terminal chat
-└── tests/                          147 offline tests + fixtures (conftest has the stand-in model)
+└── tests/                          172 offline tests + fixtures (conftest has the stand-in model)
 ```
 
 Step guides are a record of the day they were delivered. The repository on `main` is
@@ -366,7 +486,7 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 | pyarrow | 26.0.1 | Parquet snapshot |
 | requests | 2.34.2 | Data downloads; 60-second timeout, 3 tries |
 | PyYAML | 6.0.3 | `safe_load` only |
-| openai | 3.57.0 | Only as the OpenAI-compatible client for Groq and Gemini; `max_retries=0` so the chain decides; errors map to busy or broken |
+| openai | 3.57.0 | Only as the OpenAI-compatible client for Groq and Gemini; `max_retries=0` so the chain decides; errors map to busy, broken or skip. Accepts `max_completion_tokens` and `reasoning_effort` directly. Its message object has no `reasoning` field, and Emolé never reads one |
 | ollama | 0.6.3 | `Client(host, timeout)`; `chat(..., options={num_ctx, num_predict, temperature}, keep_alive)`; durations are nanoseconds |
 | python-dotenv | 1.2.4 | Reads `.env` once in `config.py`; an empty line such as `OLLAMA_HOST=` is read as empty, so the code falls back to the default |
 | plotly | 6.9.0 | Same as the earlier build (7.x exists; not adopted yet) |
@@ -384,7 +504,10 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 - The World Bank API can time out; a rerun resumes from the saved files (Q-15).
 - `CHI` (Channel Islands) is in World Bank files; OWID reports Guernsey and Jersey separately (E-60).
 - **(Step 2) Gemini 3.5 Flash-Lite ignores temperature** and Gemini 3 models think before answering (E-63).
-- **(Step 2) Groq's free limits are per model and per organisation**; Llama 3.3 70B's tokens-per-minute limit fits only a couple of questions a minute with a 4,500-token prompt. `scripts/smoke_test.py --pause 30` spaces questions out.
+- **(Step 2) Groq's free limits are per model and per organisation.** gpt-oss-120b's 8,000 tokens a minute fit about one question a minute (the SQL prompt alone is about 4,950 tokens), so runs use `--pause 60`; its 200,000 tokens a day fit about 35 questions (5.7).
+- **(Close-out) Groq retires models:** Llama 3.3 70B went on 16 Aug 2026. Run `scripts/check_providers.py` before trusting any model ID (E-89).
+- **(Close-out) Reasoning models spend output tokens thinking:** gpt-oss about 130 per SQL query. The answer is only ever `message.content` (E-79).
+- **(Close-out) A hosted call can take more than 30 s:** Gemini 3.1 Flash-Lite's follow-up call did once. It now shows as FAILED in the `[speed]` line and the chain moves on (E-82).
 - **(Step 2) Country names that hide inside others:** Niger in Nigeria, Guinea in Guinea-Bissau, Sudan in South Sudan, Dominica in Dominican Republic: longest names are matched first, adjectives shortest ending first (PL-022).
 
 ---
@@ -399,7 +522,7 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 - Expected failures stop with one plain sentence, not a traceback.
 - Sources are read tolerantly (case, metadata columns) but never guessed (E-56).
 - Decision rules that use results are written down before the results are seen (E-48).
-- Secrets never appear in a source file, notebook, terminal command, test name, log, screenshot or chat; code says only "key set" or "KEY MISSING".
+- Secrets never appear in a source file, notebook, terminal command, test name, log, screenshot or chat; code says only "key set" or "KEY MISSING". The secrets test scans what Git could commit, so the real keys in `.env` are (rightly) not its business (E-90).
 - Platform pricing, free tiers, model IDs and sources are verified before code is written against them (E-27).
 
 **Git**
@@ -428,6 +551,9 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 | 6 | 1 | The Channel Islands (`CHI`) had no continent or subregion. Added by hand (E-60) |
 | 7 | 2 | The planning context said "temperature 0 for SQL" for every provider. For Gemini 3.x that setting is ignored or discouraged by Google, so it is no longer sent to Gemini (E-63, PL-020) |
 | 8 | 2 | During the build, two Step 2 bugs were caught before delivery and are recorded as posts: "Nigerian" read as Niger (PL-022), and the safety check rejecting every query that used a macro (PL-023) |
+| 9 | 2 | The Step 2 guide chose Groq `llama-3.3-70b-versatile` and quoted "third-party" Groq limits (12,000 tokens a minute). Both were out of date on 23 Nov: the model had been retired on 16 Aug 2026, and gpt-oss-120b's free limits are 8,000 tokens a minute plus 200,000 a day. I checked Google's docs but not Groq's deprecation page. The owner's checker found it; E-67 is rewritten and Groq's facts are dated in 5.8 |
+| 10 | 2 | The Step 2 guide said `--pause 20` to `30` for Groq. With gpt-oss-120b's 8,000 tokens a minute, 60 is needed (E-79, 5.7) |
+| 11 | 2 | `docs/steps/step2.md` is kept as the record of 23 Nov with a dated note at the top pointing to the close-out; its Groq model, limits and pause are superseded |
 
 ---
 
@@ -435,14 +561,13 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 
 - [x] Step 1: sources, build, coverage, data dictionary, first real build, close-out, tags `v0.1.0-step1` and `v0.1.1-step1`
 - [x] Owner's answers: MIT, World Bank columns, maths exceptions, peers, Middle East list (23 Nov), Immy wording (23 Nov)
-- [x] Step 2 code: 13 engine modules, 5 scripts, macros in the database, provider chain with fallback
-- [x] Step 2 tests: 147 offline tests passing; ruff clean; secrets scan clean
-- [x] Step 2 stand-in run on the real table; wire-level checks of both senders; charts checked by eye
-- [x] Prompt measured (about 4,500 tokens, estimate)
-- [ ] Owner: Groq and Gemini keys in `.env`; model IDs and limits read from the consoles (Q-13)
-- [ ] Owner: rebuild the database (`--offline`), run the tests, chat, the smoke list on Ollama, Groq and Gemini, and the forced failure
-- [ ] Owner: PR merged with CI green, tag `v0.2.0-step2`
-- [ ] Step 2 close-out: real results into 5.7, post log entries with real times and token counts
+- [x] Step 2 code: the engine modules, 5 scripts, macros in the database, provider chain with fallback
+- [x] Step 2 merged (PR #3, `be664a5`) with CI green; tag `v0.2.0-step2` pushed
+- [x] Owner: keys in `.env`; IDs and limits read from the consoles (Q-13); provider checker written (E-89)
+- [x] Owner: smoke runs on Ollama, Groq gpt-oss-120b, Gemini 3.5 and 3.1 Flash-Lite, and the forced failure (29 Nov), plus earlier Groq and Ollama runs (27 Nov)
+- [x] Step 2 close-out: every answer scored (5.7, `SCORES.md`), provider facts dated (5.8), fixes E-78 to E-92, 172 offline tests passing
+- [ ] Owner: apply the close-out on `step-02b-closeout`, tests and ruff, short smoke re-run, PR, squash-merge, tag `v0.2.1-step2`
+- [ ] Step 3: evaluation and safety (bundle to come after the tag)
 
 ---
 
@@ -457,10 +582,11 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 | Q-10 | Historical bloc membership and income groups? | Future version |
 | Q-11 | Make Emolé citable (Zenodo DOI at `v1.0.0`; a technical report only if Step 3's evaluation is strong)? | Open, owner to decide later |
 | Q-12 | Approve the introduction wording with the nickname? | **Answered: approved 23 Nov 2026** |
-| Q-13 | Exact Gemini Flash-Lite model IDs, RPM, TPM and RPD from AI Studio; Groq's free models and limits from its console; keys in `.env` | Open, owner to provide (guide Part 1). Defaults in `config.py` come from Google's and third-party pages read on 23 Nov 2026 |
-| Q-14 | Add a code-computed trend summary (first, last, highest, lowest, change) for "how did X change" questions? | Open. Not built in Step 2; proposed for Step 3 once real answers show whether it is needed |
+| Q-13 | Exact Gemini Flash-Lite model IDs, RPM, TPM and RPD from AI Studio; Groq's free models and limits from its console; keys in `.env` | **Answered 27 and 29 Nov 2026** (5.8): Groq gpt-oss-120b 30 RPM, 1,000 RPD, 8,000 TPM, 200,000 TPD; Gemini 3.5 and 3.1 Flash-Lite 15 RPM, 250,000 TPM, 500 RPD each, per project; keys in `.env` |
+| Q-14 | Add a code-computed trend summary (first, last, highest, lowest, change) for "how did X change" questions? | Open, for Step 3. The smoke runs now show the need: four of the partly right answers were ranges or years a model got wrong (Groq Q14, Ollama Q6 and Q14 in both runs) |
 | Q-15 | Raise the World Bank timeout or lower its page size? | Not needed yet |
-| Q-16 | Is `llama-3.3-70b-versatile` still the best free Groq model for SQL in the owner's console, or should Step 3 compare a second Groq model? | Open; Step 3 can compare two Groq models in the evaluation |
+| Q-16 | Is `llama-3.3-70b-versatile` still the best free Groq model for SQL in the owner's console, or should Step 3 compare a second Groq model? | **Answered 29 Nov 2026:** Llama 3.3 70B is retired. Step 3 compares `openai/gpt-oss-120b` with `qwen/qwen3.8-27b` (preview) or `openai/gpt-oss-20b`; all three have the same free limits |
+| Q-17 | Should answers ever use bullet lists (Groq used them for rankings), or always plain sentences? And how long may an answer be? | Open, owner to decide in Step 3 with the test set |
 
 ---
 
@@ -479,8 +605,9 @@ pre-commit install
 
 Copy-Item .env.example .env       # then add your Groq and Gemini keys in .env (never in chat)
 
-pytest                             # 147 offline tests
+pytest                             # 172 offline tests
 python scripts/build_data.py --from-snapshot   # the database, with the group-maths macros
+python scripts/check_providers.py  # which models your keys can use (keys never shown)
 python scripts/chat.py             # talk to Emolé (Ollama running, or EMOLE_MODE=public with keys)
 
 code docs/PROJECT_STATE.md
@@ -519,3 +646,9 @@ To rebuild from files already downloaded, with no internet: `python scripts/buil
 | Instant fix | A certain correction made by code to the model's SQL, with no second model call |
 | Stand-in model | A pretend model in the tests that returns scripted SQL, so the engine is tested without keys |
 | Thinking tokens | Words a model writes to itself before answering; some providers count them in the output limit |
+| Reasoning model | A model that thinks before it answers (gpt-oss, Gemini 3). Emolé uses only its final answer |
+| Reasoning effort | A setting that asks a reasoning model to think less or more (low, medium, high) |
+| Output cap | The most tokens a model may write in one reply, thinking included (`max_completion_tokens` on Groq) |
+| TPM, TPD, RPM, RPD | Tokens a minute, tokens a day, requests a minute, requests a day: the four free-tier limits |
+| Cross join | Putting two tables (or queries) side by side so every row meets every other row; how one country's number ended up next to another country's name |
+| Smoke run | A short, fixed list of everyday questions asked of a real model, to catch obvious problems before the full evaluation |

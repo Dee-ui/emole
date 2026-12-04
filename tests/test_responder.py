@@ -54,3 +54,61 @@ def test_identity_and_opinion_are_answered_in_code(engine_db, stand_in):
     assert responder.chat_answer("Who is Immy?").startswith("I'm Emolé, an expert on Movement")
     assert responder.chat_answer("Which president ruined Nigeria's economy?") == responder.OPINION_REPLY
     assert stand_in.calls == []
+
+
+# ---------------------------------------------------------------------------
+# Step 2 close-out: direction words, tidy typography, the cause note, the template's %
+# ---------------------------------------------------------------------------
+def test_direction_words_must_match_the_numbers():
+    wrong = "For Nigeria, air passenger numbers increased from 7,786,144 in 2018 to 5,212,264 in 2022."
+    assert "the value fell from 7,786,144 to 5,212,264" in responder.direction_problem(wrong)
+    assert "rose from 1.5 to 2.5" in responder.direction_problem("Growth fell from 1.5% in 2019 to 2.5%.")
+    for fine in ("Internet use rose in Kenya from 0.3% in 2000 to 35.0% in 2024.",
+                 "GDP growth fell from 4.3% to -6.4%.",
+                 "Inflation rose from 2018 to 2022.",                     # years, not values
+                 "Passengers went from 7,786,144 in 2018 to 5,212,264 in 2022."):
+        assert responder.direction_problem(fine) == "", fine
+
+
+def test_a_wrong_direction_gets_one_rewrite(engine_db, stand_in):
+    df = pd.DataFrame({"country": ["Nigeria", "Nigeria"], "year": [2022, 2023],
+                       "population": [210000000, 205000000]})
+    stand_in.answers = ["Nigeria's population increased from 210,000,000 in 2022 to 205,000,000 in 2023.",
+                        "Nigeria's population went from 210,000,000 in 2022 to 205,000,000 in 2023."]
+    out = responder.answer("Show Nigeria's population in 2022 and 2023.", df)
+    assert out["grounded"] is True and out["rewrites"] == 1
+    assert out["text"].startswith("Nigeria's population went")
+
+
+def test_tidy_changes_typography_only():
+    raw = ("Nigeria\u2019s consumer\u2011price inflation was 9.0 % in 2015\u00a0and the table\u2014Ghana, "
+           "Togo\u2014also had data.\n- United Arab Emirates \u2013 100.0%  \n- Bahrain")
+    assert responder.tidy(raw) == ("Nigeria\u2019s consumer-price inflation was 9.0% in 2015 and the table, "
+                                   "Ghana, Togo, also had data.\n- United Arab Emirates - 100.0%\n- Bahrain")
+    assert "\u2014" not in responder.tidy("a\u2014b") and responder.tidy("a\u2014b") == "a, b"
+
+
+def test_the_model_sentence_is_tidied_before_its_checks(engine_db, stand_in):
+    df = pd.DataFrame({"country": ["Ghana", "Ghana"], "year": [2022, 2023],
+                       "internet_users_pct": [60.0, 65.0]})
+    stand_in.answers = ["In Ghana, internet use was 60.0 % in 2022 and 65.0 % in 2023\u2014up five points."]
+    out = responder.answer("Show internet use in Ghana in 2022 and 2023.", df)
+    assert out["text"] == "In Ghana, internet use was 60.0% in 2022 and 65.0% in 2023, up five points."
+
+
+def test_template_answer_shows_percent_signs(engine_db):
+    df = pd.DataFrame({"country": ["Ghana", "Togo"], "year": [2023, 2023],
+                       "gdp_growth_pct": [5.71, None], "population": [31000000, 9000000]})
+    text = responder.template_answer(df)
+    assert "GDP growth: 5.7%, population: 31,000,000" in text      # 1 decimal, as in columns.py
+    assert "GDP growth: no value, population: 9,000,000" in text
+
+
+def test_cause_questions_get_the_note_from_code(engine_db):
+    sql = "SELECT country, year, population FROM country_year WHERE iso3 = 'GHA'"
+    df = pd.DataFrame({"country": ["Ghana"], "year": [2023], "population": [31000000]})
+    res = names.resolve("Ghana")
+    got = notes.all_notes("Did internet growth cause GDP growth in Ghana?", sql, df, res)
+    assert got[-1] == notes.CAUSE_NOTE
+    assert notes.CAUSE_NOTE in notes.all_notes("Why did Ghana's population grow?", sql, df, res)
+    assert notes.CAUSE_NOTE not in notes.all_notes("Show Ghana's population over time", sql, df, res)

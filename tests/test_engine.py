@@ -93,3 +93,74 @@ def test_all_providers_busy(engine_db, monkeypatch):
     monkeypatch.setattr(config, "EMOLE_MODE", "public")
     out = engine.ask("What was Ghana's population in 2023?")
     assert out["kind"] == "busy" and out["text"] == engine.BUSY_TEXT
+
+
+# ---------------------------------------------------------------------------
+# Step 2 close-out (the smoke runs of 27 and 29 Nov 2026)
+# ---------------------------------------------------------------------------
+NIGERIA_2023 = "What was Nigeria's population in 2023?"
+
+
+def test_identity_after_history_needs_no_follow_up_call(engine_db, stand_in):
+    out = engine.ask("Who are you?", history=[NIGERIA_2023])
+    assert out["kind"] == "chat" and "You can call me Immy" in out["text"]
+    assert stand_in.calls == []                            # the smoke runs spent a follow-up call here
+
+
+def _slow_follow_ups(stand_in):
+    """The stand-in model, except that every follow-up rewrite times out."""
+    def sender(link, messages, temperature, max_tokens, stop):
+        if messages[-1]["content"].startswith("EARLIER QUESTIONS"):
+            raise llm.ProviderError(f"no answer within {config.HOSTED_TIMEOUT_SEC}s or no connection")
+        return stand_in(link, messages, temperature, max_tokens, stop)
+    return sender
+
+
+def test_a_failed_follow_up_asks_for_the_full_question(engine_db, stand_in, monkeypatch):
+    monkeypatch.setitem(llm.SENDERS, "standin", _slow_follow_ups(stand_in))
+    out = engine.ask("and Ghana?", history=[NIGERIA_2023], save_chart_files=False)
+    assert out["kind"] == "unclear" and out["sql"] is None
+    assert 'link "and Ghana?" to your earlier question' in out["text"]
+    assert "FAILED after" in out["speed"] and stand_in.calls == []      # no guessed SQL
+
+
+def test_a_failed_follow_up_that_names_a_measure_still_runs(engine_db, stand_in, monkeypatch):
+    monkeypatch.setitem(llm.SENDERS, "standin", _slow_follow_ups(stand_in))
+    q = "and Ghana's population in 2023?"
+    stand_in.sql[q] = "SELECT country, year, population FROM country_year WHERE iso3 = 'GHA' AND year = 2023"
+    out = engine.ask(q, history=[NIGERIA_2023], save_chart_files=False)
+    assert out["kind"] == "text" and out["text"] == "Ghana had a population of 31,000,000 in 2023."
+
+
+def test_a_cross_join_is_sent_back_for_repair(engine_db, stand_in):
+    # the shape Ollama wrote on 27 and 29 Nov: a second table after a comma, which put one
+    # country's number next to another country's name
+    q = "What was Ghana's population in 2023?"
+    stand_in.sql[q] = ("SELECT * FROM (SELECT country, year, population FROM country_year WHERE iso3 = 'NGA' "
+                       "AND year = 2023) AS a, (SELECT country FROM country_year WHERE iso3 = 'GHA' "
+                       "AND year = 2023) AS b")
+    stand_in.repairs = ["SELECT country, year, population FROM country_year "
+                        "WHERE iso3 = 'GHA' AND year = 2023"]
+    out = engine.ask(q, save_chart_files=False)
+    assert out["repaired"] and "no JOIN" in out["checks"][0]
+    assert out["text"] == "Ghana had a population of 31,000,000 in 2023."
+
+
+def test_a_join_that_survives_the_repair_never_runs(engine_db, stand_in):
+    q = "What was Ghana's population in 2023?"
+    join = ("SELECT a.country, a.year, a.population FROM country_year a JOIN country_year b "
+            "ON a.year = b.year WHERE a.iso3 = 'GHA' AND a.year = 2023")
+    stand_in.sql[q], stand_in.repairs = join, [join]
+    out = engine.ask(q, save_chart_files=False)
+    assert out["kind"] == "error" and out["df"] is None
+
+
+def test_busy_message_names_ollama_only_when_ollama_is_in_the_chain(engine_db, monkeypatch):
+    def busy(*args):
+        raise llm.ProviderError("no answer within 30s or no connection")
+    monkeypatch.setitem(config.PROVIDERS, "busy", {"kind": "busy"})
+    monkeypatch.setitem(llm.SENDERS, "busy", busy)
+    monkeypatch.setattr(config, "PROVIDER_CHAIN", ["busy:one"])
+    monkeypatch.setattr(config, "EMOLE_MODE", "local")
+    out = engine.ask("What was Ghana's population in 2023?")
+    assert out["kind"] == "busy" and "Ollama" not in out["text"] and "/providers" in out["text"]

@@ -46,7 +46,15 @@ def main() -> None:
     print(WELCOME)
     print("Mode:", config.EMOLE_MODE, "| Providers:", llm.describe_chain())
     print(catalog.data_summary(), "\n")
-    llm.warm_up(background=True)
+    if config.LLM_WARM_UP and any(link.provider == "ollama" for link in llm.chain()):
+        # In the FOREGROUND, so its "[speed]" line never lands in the middle of your typing.
+        # The first start after switching the laptop on can take a few minutes.
+        print("Loading the local model before your first question (Ctrl+C skips this)...")
+        try:
+            llm.warm_up(background=False)
+        except KeyboardInterrupt:
+            print("   warm-up skipped; the first answer will be slower.")
+        print("Ready.\n")
     show_sql, show_speed, last, history = config.SHOW_SQL, True, None, []
     while True:
         try:
@@ -79,6 +87,7 @@ def main() -> None:
         last = engine.ask(question, history=history)
         if last["kind"] in ("text", "chart", "no_data"):
             history.append(last.get("resolved") or question)
+            del history[:-config.MAX_HISTORY_TURNS]
         show(last, show_sql, show_speed)
 
 

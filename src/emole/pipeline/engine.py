@@ -4,15 +4,19 @@ The terminal chat, the evaluator (Step 3) and the website (Step 4) all call this
 function, so a fix here helps everywhere and test scores measure what users get.
 
 The steps, in order:
-  0. Follow-up     "and Ghana?" is rewritten into a full question from the chat history
-                   (shown as "Understood as: ...").
-  1. Quick chat    greetings, thanks and "who are you" are answered by code.
+  0. Quick chat    greetings, "who are you" and requests for opinions are answered by code
+                   first, so they never cost a follow-up call (decision E-84).
+  1. Follow-up     "and Ghana?" is rewritten into a full question from the chat history
+                   (shown as "Understood as: ..."). If that fails and the message cannot
+                   stand alone, Emolé asks for the full question (kind 'unclear', E-83).
+                   Thanks ("great, and Kenya") is checked after this step, as before.
   2. Guards        no model call when we already know the answer is "no":
                      - a place name that matches nothing       -> "I don't recognise ..."
                      - a year outside every measure's years     -> "The latest for X is YEAR"
   3. Write SQL     the model gets the question plus NAME HINTS (exact codes from names.py)
                    and writes ONE query, or NO_SQL for chat.
-  4. Check + run   code checks the SQL (checks.py). Certain problems are fixed instantly
+  4. Check + run   code checks the SQL (checks.py): names, group maths, per person, and
+                   one table with no joins. Certain problems are fixed instantly
                    in code; anything else goes back to the model ONCE with the reason.
                    Hard checks must pass; soft checks only ask while a repair is left.
                    The query then runs read-only (executor.py).
@@ -21,7 +25,8 @@ The steps, in order:
   6. Text or chart decided by the question's words and the result's shape.
   7. Sentence      quick fixed sentence, or the model's sentence after its checks
                    (responder.py), then the notes added by CODE: group coverage, the
-                   aviation caveat and the latest-year note (notes.py).
+                   aviation caveat, the latest-year note and, for cause questions, the
+                   "side by side, not cause" note (notes.py).
 """
 import re
 import time
@@ -80,7 +85,8 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
     """Answer one question. history = earlier questions in this chat, oldest first.
     phrase=False skips the sentence and the chart (the evaluator only needs the SQL and the rows).
 
-    Returns a dict: kind ('text' | 'chart' | 'chat' | 'no_data' | 'unknown_name' | 'busy' | 'error'),
+    Returns a dict: kind ('text' | 'chart' | 'chat' | 'no_data' | 'unknown_name' | 'unclear' |
+    'busy' | 'error'),
     text, sql, df, chart, notes, resolved, repaired, fixed_in_code, grounded, provider, seconds."""
     t0 = time.time()
     bookmark = llm.mark()
@@ -103,12 +109,22 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
         return out
 
     try:
-        # 0. Follow-up -> full question
-        question = followup.resolve(question, history or [])
+        # 0. Greetings, "who are you", opinions: code answers, before any model call
+        if responder.is_identity_or_greeting(question):
+            out["kind"], out["text"] = "chat", responder.chat_answer(question)
+            return finish()
+
+        # 1. Follow-up -> full question
+        try:
+            question = followup.resolve(question, history or [])
+        except followup.RewriteFailed as e:
+            out["kind"], out["text"] = "unclear", followup.unclear_reply(original)
+            out["checks"].append(f"follow-up rewrite failed: {e}")
+            return finish()
         if question != original:
             out["resolved"] = question
 
-        # 1. Greetings, thanks, "who are you": code answers
+        # Thanks and the rest of the quick chat
         if responder.is_quick_chat(question):
             out["kind"], out["text"] = "chat", responder.chat_answer(question)
             return finish()
@@ -188,8 +204,12 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
 
     except llm.AllProvidersBusy as e:
         out["kind"] = "busy"
-        out["text"] = (BUSY_TEXT if config.EMOLE_MODE == "public"
-                       else f"{e} Is Ollama running? Start the Ollama app and ask again.")
+        if config.EMOLE_MODE == "public":
+            out["text"] = BUSY_TEXT
+        elif any(link.provider == "ollama" for link in llm.chain()):
+            out["text"] = f"{e} Is Ollama running? Start the Ollama app and ask again."
+        else:
+            out["text"] = f"{e} Try again in a minute, or check the keys with /providers."
         out["checks"].append(str(e))
         return finish()
     except catalog.DatabaseOutOfDate as e:

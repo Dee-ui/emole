@@ -57,3 +57,22 @@ def test_rankings_rank_countries(engine_db):
     sql = "SELECT continent, SUM(population) FROM country_year GROUP BY continent"
     assert checks.ranking_problem("Which countries have the most people?", sql)
     assert checks.ranking_problem("Which continent has the most people?", sql) is None
+
+
+def test_joins_are_found_by_the_parser(engine_db):
+    one_table = [
+        "SELECT country, year, population FROM country_year WHERE iso3 = 'NGA'",
+        "WITH f AS (SELECT country, year FROM country_year) SELECT * FROM f ORDER BY year",
+        "SELECT * FROM (SELECT country FROM country_year) AS t",
+        "SELECT country FROM country_year WHERE iso3 IN (SELECT iso3 FROM country_year WHERE year = 2020)",
+        "SELECT country, 'a join b' AS note FROM country_year",          # the word inside a string
+    ]
+    for sql in one_table:
+        assert checks.join_problem(sql) is None, sql
+    two_tables = [
+        "SELECT * FROM country_year a JOIN country_year b ON a.iso3 = b.iso3",
+        "SELECT * FROM country_year a LEFT JOIN country_year b USING (iso3)",
+        "WITH f AS (SELECT * FROM country_year) SELECT * FROM f, (SELECT country FROM country_year) AS k",
+    ]
+    for sql in two_tables:
+        assert "no JOIN" in checks.join_problem(sql), sql

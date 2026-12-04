@@ -124,22 +124,27 @@ EMOLE_MODE = os.environ.get("EMOLE_MODE", "local").strip().lower() or "local"
 # One entry per provider. "openai" kind = called through the OpenAI-compatible format,
 # so a provider is just a web address, a key and a model name.
 #   temperature: False for Gemini. Google's Gemini 3 guidance is to leave temperature at
-#   its default, and from Gemini 3.5 Flash-Lite on the API ignores it (decision E-63).
+#     its default, and from Gemini 3.5 Flash-Lite on the API ignores it (decision E-63).
+#   token_param: the name of the output cap in the request. Groq's API reference says
+#     max_tokens is deprecated in favour of max_completion_tokens; Gemini's OpenAI-compatible
+#     page documents max_tokens (both read 29 Nov 2026, decision E-80).
 PROVIDERS = {
     "ollama": {"kind": "ollama", "host": os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434"},
     "groq": {"kind": "openai", "base_url": "https://api.groq.com/openai/v1",
-             "key_env": "GROQ_API_KEY", "temperature": True},
+             "key_env": "GROQ_API_KEY", "temperature": True, "token_param": "max_completion_tokens"},
     "gemini": {"kind": "openai", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
-               "key_env": "GEMINI_API_KEY", "temperature": False},
+               "key_env": "GEMINI_API_KEY", "temperature": False, "token_param": "max_tokens"},
     "openrouter": {"kind": "openai", "base_url": "https://openrouter.ai/api/v1",
-                   "key_env": "OPENROUTER_API_KEY", "temperature": True},
+                   "key_env": "OPENROUTER_API_KEY", "temperature": True, "token_param": "max_tokens"},
 }
 
 OLLAMA_MODEL = "qwen2.5:7b-instruct"
 
 # The chain: tried in order; a provider that is busy, out of quota, too slow or broken
 # is skipped for a while and the next one answers. Format "provider:model".
-# Override it in .env, for example:
+# EMOLE_PROVIDER_CHAIN in .env replaces the mode's default chain in EVERY mode (local,
+# team and public), so remove it from .env to go back to the default (decision E-78).
+# Example:
 #   EMOLE_PROVIDER_CHAIN=groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite
 # Step 3's evaluation decides the final order (accuracy first, then speed; E-12).
 DEFAULT_CHAINS = {
@@ -151,13 +156,37 @@ DEFAULT_CHAINS = {
 }
 PROVIDER_CHAIN = [p.strip() for p in os.environ.get("EMOLE_PROVIDER_CHAIN", "").split(",") if p.strip()]
 
+
+def _read_efforts(text: str) -> dict:
+    """'groq:openai/gpt-oss-120b=low, gemini:gemini-3.5-flash-lite=minimal' -> a dict."""
+    out = {}
+    for item in text.split(","):
+        name, _, effort = item.strip().rpartition("=")
+        if name.strip() and effort.strip():
+            out[name.strip()] = effort.strip().lower()
+    return out
+
+
+# Reasoning effort, per "provider:model" (decision E-81). EMPTY by default: nothing is sent
+# and each model uses its own default (Groq's API reference says gpt-oss defaults to
+# "medium"). Step 3 measures the values. Set it here or in .env, for example:
+#   EMOLE_REASONING_EFFORT=groq:openai/gpt-oss-120b=low
+# Groq gpt-oss accepts low, medium, high; Gemini's OpenAI-compatible endpoint accepts
+# minimal, low, medium, high. A value the model does not accept is refused (HTTP 400).
+REASONING_EFFORT = _read_efforts(os.environ.get("EMOLE_REASONING_EFFORT", ""))
+
 LLM_TIMEOUT_SEC = 180         # Ollama on a laptop CPU can be slow on the first call
 HOSTED_TIMEOUT_SEC = 30       # a hosted provider slower than this is skipped for the next one
 MAX_SQL_TOKENS = 400          # cap on SQL length (a model can never ramble forever)
 MAX_ANSWER_TOKENS = 150       # cap on the answer sentence
-# Hosted "thinking" models (Gemini 3.x) spend part of the output budget thinking before
-# they answer, and that thinking cannot be switched off. Their caps are raised to this,
-# so the SQL is never cut off half-way. The answer is still checked as usual.
+# Hosted reasoning ("thinking") models spend part of the output cap thinking before they
+# answer: Gemini 3.x (thinking cannot be switched off) and Groq's gpt-oss-120b (it reasons
+# before every answer; Groq returns the thinking in a separate field, never in the answer,
+# but counts it as written tokens). Their caps are raised to this, so the SQL is never cut
+# off half-way. Why not higher: on Groq's free tier (8,000 tokens per minute) the SQL prompt
+# (about 4,950 tokens) plus this cap stays under 8,000, in case Groq counts the cap against
+# the limit before the call. If the thinking still uses the whole cap and no answer is left,
+# llm.py moves straight to the next provider with a clear message (decision E-79).
 HOSTED_MIN_TOKENS = 2048
 RATE_LIMIT_COOLDOWN_SEC = 60  # skip a provider this long after "too many requests" or a timeout
 ERROR_COOLDOWN_SEC = 600      # ... and this long after a broken key or a wrong model name
@@ -182,7 +211,7 @@ SPEED_LOG = True              # print a "[speed]" line after every question
 # ---------------------------------------------------------------------------
 MAX_ROWS = 5000               # never pull more rows than this into memory
 RANKING_LIMIT = 10            # "top countries" without a number means the top 10
-MAX_HISTORY_TURNS = 3         # earlier questions remembered for follow-ups
+MAX_HISTORY_TURNS = 3         # earlier questions a chat keeps (follow-ups read only the last one, E-83)
 SHOW_SQL = True               # show the SQL in the terminal chat
 LOG_QUERIES = True            # save question, SQL, timing and provider (never result rows)
 CHART_DIR = PROJECT_ROOT / "charts"          # git-ignored
