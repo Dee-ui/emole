@@ -1,4 +1,6 @@
-"""The provider chain: fall back on busy providers, rest them, and never print a key."""
+"""The provider chain: fall back on busy providers, rest them, and never print a key.
+Close-out additions: gpt-oss handling (only the final answer, empty replies, the token
+parameter, reasoning effort) and failed calls in the [speed] line."""
 import httpx
 import openai
 import pytest
@@ -99,9 +101,13 @@ class FakeOpenAI:
         FakeOpenAI.last = kwargs
         if FakeOpenAI.error:
             raise FakeOpenAI.error
-        msg = type("M", (), {"content": "SELECT 1"})
-        usage = type("U", (), {"prompt_tokens": 50, "completion_tokens": 3})
-        return type("R", (), {"choices": [type("C", (), {"message": msg})], "usage": usage})
+        msg = type("M", (), {"content": FakeOpenAI.content,
+                             "reasoning": "The user wants a number. I will think it over..."})
+        details = type("D", (), {"reasoning_tokens": FakeOpenAI.thinking})
+        usage = type("U", (), {"prompt_tokens": 50, "completion_tokens": 3 + FakeOpenAI.thinking,
+                               "completion_tokens_details": details})
+        choice = type("C", (), {"message": msg, "finish_reason": FakeOpenAI.finish})
+        return type("R", (), {"choices": [choice], "usage": usage})
 
 
 def _status_error(cls, code):
@@ -114,8 +120,10 @@ def fake_openai(monkeypatch):
     monkeypatch.setattr(openai, "OpenAI", FakeOpenAI)
     monkeypatch.setenv("GEMINI_API_KEY", "pretend-value-for-tests")
     monkeypatch.setattr(llm, "_clients", {})
+    monkeypatch.setenv("GROQ_API_KEY", "pretend-value-for-tests")
+    monkeypatch.setattr(config, "REASONING_EFFORT", {})
     llm.reset_cooldowns()
-    FakeOpenAI.error = None
+    FakeOpenAI.error, FakeOpenAI.content, FakeOpenAI.finish, FakeOpenAI.thinking = None, "SELECT 1", "stop", 0
     yield FakeOpenAI
     llm.reset_cooldowns()
 
@@ -139,3 +147,76 @@ def test_http_errors_become_busy_or_broken(fake_openai, cls, code, kind):
     with pytest.raises(llm.ProviderError) as err:
         llm._send_openai(link, [{"role": "user", "content": "q"}], 0.0, 10, None)
     assert err.value.kind == kind
+
+
+# ---------------------------------------------------------------------------
+# Step 2 close-out: gpt-oss-120b on Groq, and failed calls
+# ---------------------------------------------------------------------------
+def test_groq_request_shape(fake_openai, monkeypatch):
+    monkeypatch.setattr(config, "PROVIDER_CHAIN", ["groq:openai/gpt-oss-120b"])
+    assert llm.chat([{"role": "user", "content": "q"}], temperature=0.0, max_tokens=400) == "SELECT 1"
+    sent = fake_openai.last
+    assert sent["max_completion_tokens"] == config.HOSTED_MIN_TOKENS and "max_tokens" not in sent
+    assert sent["temperature"] == 0.0
+    assert "reasoning_effort" not in sent                   # nothing sent unless it is set
+
+
+def test_reasoning_effort_is_sent_only_for_the_named_model(fake_openai, monkeypatch):
+    monkeypatch.setattr(config, "REASONING_EFFORT", {"groq:openai/gpt-oss-120b": "low"})
+    monkeypatch.setattr(config, "PROVIDER_CHAIN", ["groq:openai/gpt-oss-120b"])
+    llm.chat([{"role": "user", "content": "q"}], max_tokens=10)
+    assert fake_openai.last["reasoning_effort"] == "low"
+    monkeypatch.setattr(config, "PROVIDER_CHAIN", ["gemini:gemini-3.5-flash-lite"])
+    llm.chat([{"role": "user", "content": "q"}], max_tokens=10)
+    assert "reasoning_effort" not in fake_openai.last
+
+
+def test_reading_the_effort_setting():
+    assert config._read_efforts("groq:openai/gpt-oss-120b=LOW, gemini:gemini-3.5-flash-lite = minimal,") == {
+        "groq:openai/gpt-oss-120b": "low", "gemini:gemini-3.5-flash-lite": "minimal"}
+    assert config._read_efforts("") == {}
+
+
+def test_only_the_final_answer_is_used(fake_openai, monkeypatch):
+    monkeypatch.setattr(config, "PROVIDER_CHAIN", ["groq:openai/gpt-oss-120b"])
+    fake_openai.thinking = 120
+    mark = llm.mark()
+    assert llm.chat([{"role": "user", "content": "q"}], max_tokens=10) == "SELECT 1"   # never .reasoning
+    call = llm.calls_since(mark)[-1]
+    assert call["reply_tokens"] == 123 and call["thinking_tokens"] == 120
+    assert "thinking 120" in llm.summary([call], 1.0)
+    fake_openai.content = "<think>Maybe SUM, maybe not.</think>\nSELECT 2"    # the "raw" style
+    assert llm.chat([{"role": "user", "content": "q"}], max_tokens=10) == "SELECT 2"
+
+
+def test_thinking_that_uses_the_whole_cap_moves_on_without_resting(fake_openai, two_fakes, monkeypatch):
+    first, second = two_fakes
+    monkeypatch.setattr(config, "PROVIDER_CHAIN", ["groq:openai/gpt-oss-120b", "second:b"])
+    fake_openai.content, fake_openai.finish, fake_openai.thinking = None, "length", 2045
+    second.replies = ["SELECT 7"]
+    mark = llm.mark()
+    assert llm.chat([{"role": "user", "content": "q"}], max_tokens=400) == "SELECT 7"
+    failed, ok = llm.calls_since(mark)
+    assert "whole output cap (2,048 tokens) thinking" in failed["failed"]
+    assert ok["provider"] == "second" and "resting" not in llm.describe_chain()   # no rest: kind 'skip'
+
+
+def test_empty_reply_is_a_skip_not_a_rest(fake_openai):
+    fake_openai.content = "   "
+    with pytest.raises(llm.ProviderError) as err:
+        llm._send_openai(llm.Link("groq", "openai/gpt-oss-120b"), [{"role": "user", "content": "q"}],
+                         0.0, 10, None)
+    assert err.value.kind == "skip" and str(err.value) == "empty reply"
+
+
+def test_a_failed_call_shows_in_the_speed_line(two_fakes):
+    first, second = two_fakes
+    first.replies = [llm.ProviderError("no answer within 30s or no connection")]
+    second.replies = ["What was Kenya's GDP growth in 2020?"]
+    mark = llm.mark()
+    llm.chat([{"role": "user", "content": "hi"}], role="follow-up")
+    calls = llm.calls_since(mark)
+    line = llm.summary(calls, 31.5)
+    assert "follow-up first:a FAILED after" in line and "(no answer within 30s or no connection)" in line
+    assert "follow-up second:b" in line
+    assert llm.last_provider(calls) == "second:b"          # a failed call never counts as the answer
