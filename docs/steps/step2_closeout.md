@@ -2,7 +2,7 @@
 
 **Date:** 29 November 2026
 **Branch:** `step-02b-closeout` (already pushed, with your commit `fce4e3b`) &nbsp; **Tag after merge:** `v0.2.1-step2`
-**Time needed:** about 45 minutes for the files and checks, plus about 25 minutes for the short re-run (most of it is Groq's 60-second pauses)
+**Time needed:** about 45 minutes for the files and checks, plus about 25 minutes for the short re-run (most of it is Groq's 60-second pauses).
 **Before you start:** your laptop, the project open in VS Code, the `.venv` active, Ollama installed, your keys in `.env`.
 
 Sir, this guide closes Step 2. You ran four real models on the same 15 questions, plus the
@@ -371,7 +371,7 @@ Then send the Step 3 bundle after `v0.2.1-step2` is tagged. I have not started S
 **New file.**
 
 What changed:
-- One line: makes the folder a regular Python package, like `emole/` and `emole/data/`. It was in the Step 2 guide (8.6) but not in the repository. Nothing broke without it (Python treated the folder as a namespace package), but it should be there.
+- One line: makes the folder a regular Python package, like `emole/` and `emole/data/`. It was in the Step 2 guide (8.6) but not in the repository. Nothing broke without it (Python treated the folder as a namespace package), but it should be there..
 
 ```python
 """Emolé's engine (Step 2): question in, checked answer out. The front door is engine.ask()."""

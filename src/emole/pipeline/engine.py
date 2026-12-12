@@ -4,6 +4,10 @@ The terminal chat, the evaluator (Step 3) and the website (Step 4) all call this
 function, so a fix here helps everywhere and test scores measure what users get.
 
 The steps, in order:
+  -  Limits       a message over MAX_QUESTION_CHARS gets a polite "too long" reply with no
+                   model call, and the chat history is cleaned: only text, only the last
+                   MAX_HISTORY_TURNS questions, none over the same length (decision E-101;
+                   from Step 4 the history comes from a visitor's browser).
   0. Quick chat    greetings, "who are you" and requests for opinions are answered by code
                    first, so they never cost a follow-up call (decision E-84).
   1. Follow-up     "and Ghana?" is rewritten into a full question from the chat history
@@ -56,6 +60,16 @@ def _blank(df) -> bool:
     return df is None or len(df) == 0 or bool(df.isna().all().all())
 
 
+def clean_history(history) -> list:
+    """Only text, only the last MAX_HISTORY_TURNS questions, none longer than a question may be.
+    A browser can send anything as history, so nothing is trusted (decision E-101)."""
+    if not isinstance(history, (list, tuple)):
+        return []
+    kept = [h.strip() for h in history if isinstance(h, str) and h.strip()
+            and len(h.strip()) <= config.MAX_QUESTION_CHARS]
+    return kept[-config.MAX_HISTORY_TURNS:]
+
+
 def year_guard(question: str):
     """A reply (no model call) when the question asks only for years no measure has."""
     years = sorted({int(y) for y in YEAR.findall(question)})
@@ -86,7 +100,7 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
     phrase=False skips the sentence and the chart (the evaluator only needs the SQL and the rows).
 
     Returns a dict: kind ('text' | 'chart' | 'chat' | 'no_data' | 'unknown_name' | 'unclear' |
-    'busy' | 'error'),
+    'too_long' | 'busy' | 'error'),
     text, sql, df, chart, notes, resolved, repaired, fixed_in_code, grounded, provider, seconds."""
     t0 = time.time()
     bookmark = llm.mark()
@@ -107,6 +121,14 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
                                                   "fixed_in_code", "checks", "grounded", "provider",
                                                   "tokens", "seconds")} | {"mode": config.EMOLE_MODE})
         return out
+
+    history = clean_history(history)
+    if len(question) > config.MAX_QUESTION_CHARS:
+        out["kind"] = "too_long"
+        out["text"] = (f"That message is {len(question):,} characters long. Please ask one question in "
+                       f"under {config.MAX_QUESTION_CHARS} characters, for example \"What was Nigeria's "
+                       "population in 2023?\"")
+        return finish()
 
     try:
         # 0. Greetings, "who are you", opinions: code answers, before any model call
@@ -193,7 +215,7 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
 
         # 6. Text or chart, 7. sentence
         out["kind"] = visualizer.decide_output(question, df)
-        reply = responder.answer(question, df)
+        reply = responder.answer(question, df, sql=out["sql"])
         out["grounded"] = reply["grounded"]
         text = reply["text"]
         if out["kind"] == "chart":

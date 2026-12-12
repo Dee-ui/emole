@@ -32,7 +32,8 @@ from emole.pipeline.columns import COLUMNS  # noqa: E402
 
 CHART_WORDS = ("chart", "plot", "graph", "visuali", "diagram")
 TREND_WORDS = ("trend", "over time", "since", "from 19", "from 20", "between", "each year", "by year",
-               "history", "compare", "comparison", "across", "rank", "top ", "highest", "lowest")
+               "history", "compare", "comparison", "across", "rank", "top ", "highest", "lowest",
+               "the most ", "the least ", "the fewest ")   # Step 3: "which 5 had the most" ranks
 COLORWAY = ["#1F5C45", "#C9962B", "#6E9C7F", "#3E7CB1", "#B5543C", "#8E6CBF", "#2E8B8B", "#7F8C8D",
             "#A3B86C", "#D9822B"]
 MAX_BARS = 25
