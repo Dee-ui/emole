@@ -175,6 +175,19 @@ def _read_efforts(text: str) -> dict:
 # minimal, low, medium, high. A value the model does not accept is refused (HTTP 400).
 REASONING_EFFORT = _read_efforts(os.environ.get("EMOLE_REASONING_EFFORT", ""))
 
+# Free-tier limits, for the evaluation's pacer (Step 3, decision E-98). Per model, keyed
+# "provider:model", or by provider when every model we use there has the same limits.
+#   Groq: owner's console 29 Nov 2026, and scripts/check_providers.py on 4 Dec 2026
+#         (gpt-oss-120b, gpt-oss-20b and qwen/qwen3.8-27b all 30 RPM, 1,000 RPD, 8,000 TPM;
+#         200,000 tokens a day).
+#   Gemini Flash-Lite: owner's AI Studio 29 Nov 2026 (Gemini does not send its limits back).
+# Re-check before a long run. A number here only slows a run down; it never lifts a real limit.
+RATE_LIMITS = {
+    "groq": {"rpm": 30, "rpd": 1000, "tpm": 8000, "tpd": 200000},
+    "gemini": {"rpm": 15, "rpd": 500, "tpm": 250000},
+    "ollama": {},                                  # your own laptop: no limits
+}
+
 LLM_TIMEOUT_SEC = 180         # Ollama on a laptop CPU can be slow on the first call
 HOSTED_TIMEOUT_SEC = 30       # a hosted provider slower than this is skipped for the next one
 MAX_SQL_TOKENS = 400          # cap on SQL length (a model can never ramble forever)
@@ -210,10 +223,21 @@ SPEED_LOG = True              # print a "[speed]" line after every question
 # ANSWERS, LOGS AND CHARTS
 # ---------------------------------------------------------------------------
 MAX_ROWS = 5000               # never pull more rows than this into memory
+# Limits that stop one message from costing too much (Step 3 injection suite, E-101):
+MAX_QUESTION_CHARS = 500      # longer messages get a polite "too long" reply and no model call
+QUERY_TIMEOUT_SEC = 10        # a query still running after this is stopped (real ones take milliseconds)
+DB_MEMORY_LIMIT = "500MB"     # the most memory one query may use (the whole table is about 10 MB)
+DB_THREADS = 2                # processor threads one query may use
 RANKING_LIMIT = 10            # "top countries" without a number means the top 10
 MAX_HISTORY_TURNS = 3         # earlier questions a chat keeps (follow-ups read only the last one, E-83)
 SHOW_SQL = True               # show the SQL in the terminal chat
 LOG_QUERIES = True            # save question, SQL, timing and provider (never result rows)
+EVAL_DIR = LOGS_DIR / "eval"                 # evaluation runs, resumable (git-ignored)
+SECURITY_DIR = LOGS_DIR / "security"         # injection suite runs on real models (git-ignored)
+EVIDENCE_DIR = DOCS_DIR / "evidence" / "step3"  # finished runs copied here are public
+EVAL_FIRST_GUESS_TOKENS = 6000               # the pacer's guess before a model's first question
+MLFLOW_DB = PROJECT_ROOT / "mlflow.db"       # MLflow's SQLite store (git-ignored, decision E-99)
+MLFLOW_EXPERIMENT = "emole-text-to-sql"
 CHART_DIR = PROJECT_ROOT / "charts"          # git-ignored
 LABEL_UNIT_MODE = "per_value"                # chart labels: 950, 54.3k, 1.2M ...
 LABEL_DECIMALS = 1
