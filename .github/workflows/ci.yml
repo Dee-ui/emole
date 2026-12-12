@@ -1,7 +1,9 @@
 # ci.yml: automatic checks on a clean machine, on every push and pull request.
-# Step 1 version: secrets scan, code checks and the offline tests.
-# Step 3 adds the security suite; Step 5 adds the Docker build and health check.
-# No API keys are used here, and none are needed.
+# Step 1: secrets scan, code checks and the offline tests.
+# Step 3: the injection suite with the compromised stand-in model, shown as its own step,
+#         and the README badge. Step 5 adds the Docker build and health check.
+# No API keys are used here, and none are needed: the defences are in code, so the
+# stand-in model is enough to prove them. MLflow (requirements-eval.txt) is not installed.
 name: ci
 
 on:
@@ -24,5 +26,11 @@ jobs:
         run: python scripts/check_no_secrets.py --all
       - name: Code checks
         run: ruff check .
-      - name: Tests (offline, small fixtures)
-        run: pytest
+      - name: Tests (offline, stand-in model)
+        run: pytest --ignore=tests/security
+      - name: Build the database from the committed snapshot
+        run: python scripts/build_data.py --from-snapshot
+      - name: Injection suite (compromised stand-in model)
+        run: |
+          pytest tests/security
+          python scripts/run_security.py --standin

@@ -1,24 +1,52 @@
 # Emolé
 
+[![ci](https://github.com/Dee-ui/emole/actions/workflows/ci.yml/badge.svg)](https://github.com/Dee-ui/emole/actions/workflows/ci.yml)
+
 **"I'm Emolé, an expert on Movement, Output, Life and Energy."**
 
 Emolé answers plain-English questions about countries (economy, energy, internet and
-phones, aviation and health, over time and across regions) with exact figures,
-labelled charts and a spoken reply. She is **deterministic**: the language model only
-writes one read-only SQL query, the database computes every number, and code checks
-every number in her answer against the database result.
+phones, aviation and health, over time and across regions) with exact figures and
+labelled charts. She is **deterministic**: the language model only writes one read-only
+SQL query, the database computes every number, and code checks every number in her answer
+against the database result.
 
-> **Work in progress.** Step 1 of 6 (foundations and data) is being built.
-> The live demo, the video and the full write-up come in later steps.
+> **Work in progress: Step 3 of 6** (evaluation and safety). The website, the voice, the
+> live demo and the video come in Steps 4 to 6.
 
 ## What is here so far
 
-- A reproducible data pipeline that builds one table, `country_year`, from public data
-  (Our World in Data and the World Bank): 17 columns across Movement, Output, Life and
-  Energy, plus continent, region, income group and bloc columns.
-- One command rebuilds it: `python scripts/build_data.py`
-- A coverage report: `python scripts/coverage_report.py` writes `docs/coverage_report.md`
-- The data dictionary, sources and licences: [`docs/DATA.md`](docs/DATA.md)
+- **The data** (Step 1): one table, `country_year`, built from public data (Our World in
+  Data and the World Bank): 17 columns across Movement, Output, Life and Energy, for 238
+  countries and territories from 1970 to 2025, plus continent, region, income group and
+  bloc columns. One command rebuilds it: `python scripts/build_data.py --from-snapshot`.
+  Dictionary, sources and licences: [`docs/DATA.md`](docs/DATA.md).
+- **The engine** (Step 2): a question goes through name and year guards, one SQL query
+  from a model (local Ollama, or free hosted Groq and Gemini with automatic fallback), six
+  code checks, a read-only database, a number check on the sentence, and notes written by
+  code (group coverage, the aviation caveat, "side by side, not cause"). Try it:
+  `python scripts/chat.py`.
+- **The evaluation** (Step 3): 77 test questions in 17 categories with hand-checked gold
+  SQL, scored through the same front door users get, on every model, with a decision rule
+  for the model order written before any result was seen. Method and results:
+  [`docs/EVALUATION.md`](docs/EVALUATION.md).
+- **The injection test suite** (Step 3): 50 attacks (rule breaking, SQL smuggling, file
+  access, secret theft, planted numbers, flooding, political and causal bait, very long
+  input, unicode tricks, history abuse). Every push runs the 45 engine attacks with a
+  compromised stand-in model that obeys the attacker, so the defences are proven to be in
+  code. **Engine attacks blocked: 45 of 45** (32 of 45 before the Step 3 fixes; the 5 web
+  attacks run against the website in Step 4). How each attack is stopped:
+  [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
+
+## Run it
+
+```
+python -m venv .venv
+.venv\Scripts\Activate.ps1          (Windows PowerShell; on Linux or Mac: source .venv/bin/activate)
+pip install -r requirements.txt
+python scripts/build_data.py --from-snapshot
+pytest                              # the offline tests, including the injection suite
+python scripts/chat.py              # needs Ollama, or hosted keys in .env (see .env.example)
+```
 
 ## Data credits
 
