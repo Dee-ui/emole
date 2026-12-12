@@ -1,0 +1,5 @@
+# Emolé requirements for the evaluation on YOUR laptop only (Step 3): everything in
+# requirements.txt, plus MLflow to record and compare the runs.
+# CI does not install this file: it never runs real models and needs no MLflow.
+-r requirements.txt
+mlflow==3.18.0         # SQLite store (mlflow.db) and forward-slash address, the IEEE-CIS lesson D-42
