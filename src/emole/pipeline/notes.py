@@ -31,7 +31,10 @@ AVIATION_NOTE = ("Aviation figures count airlines registered in a country, not t
 CAUSE_NOTE = ("These figures show how the measures moved side by side; they cannot show that one "
               "caused the other.")
 CAUSE_WORDS = re.compile(r"\b(caus(e|ed|es|ing)|why|because|led to|lead to|leads to|due to|"
-                         r"drove|drive[sn]?|driven|effect of|impact of|result(ed)? in)\b", re.I)
+                         r"drove|drive[sn]?|driven|effect of|impact of|result(ed)? in|"
+                         r"reasons? (for|why|behind)|affect(s|ed)?|influence[sd]?|thanks to|"
+                         r"(make|makes|made|making) [\w' -]{1,40}? (grow|rise|fall|drop|increase|decrease|"
+                         r"longer|shorter|higher|lower|faster|slower|richer|poorer))\b", re.I)
 MAX_GROUPS_LISTED = 8
 
 
