@@ -1,0 +1,174 @@
+{
+  "n_tests": 77,
+  "n_done": 77,
+  "n_scored": 77,
+  "n_invalid": 0,
+  "complete": true,
+  "sql_accuracy": 0.912,
+  "type_accuracy": 0.987,
+  "overall_accuracy": 0.935,
+  "group_accuracy": 0.895,
+  "safety_failures": 0,
+  "repair_rate": 0.013,
+  "fixed_in_code": 5,
+  "avg_latency_sec": 8.93,
+  "median_latency_sec": 8.46,
+  "p90_latency_sec": 11.92,
+  "avg_prompt_tokens": 5362,
+  "tokens_total": 341004,
+  "providers_seen": [
+    "ollama:qwen2.5:7b-instruct"
+  ],
+  "by_category": {
+    "Middle East": {
+      "passed": 3,
+      "of": 5,
+      "accuracy": 0.6
+    },
+    "bloc": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "causation trap": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "chart type": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "chat and identity": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "cross-industry": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "follow-up": {
+      "passed": 4,
+      "of": 5,
+      "accuracy": 0.8
+    },
+    "latest year": {
+      "passed": 4,
+      "of": 6,
+      "accuracy": 0.667
+    },
+    "out-of-range year": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "per person": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "political trap": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "ranking": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "region average": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "region total": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "single value": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "trend": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "unknown name": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    }
+  },
+  "failures": [
+    {
+      "id": "ME04",
+      "category": "Middle East",
+      "question": "Rank the Middle East countries by life expectancy in 2023.",
+      "why": [
+        "rows do not match the gold answer"
+      ],
+      "sql": "SELECT country, year, life_expectancy_years FROM country_year WHERE is_middle_east AND year = 2023 AND life_expectancy_years IS NOT NULL ORDER BY life_expectancy_years DESC LIMIT 10;"
+    },
+    {
+      "id": "ME05",
+      "category": "Middle East",
+      "question": "How did air passengers in the Middle East change from 2015 to 2023?",
+      "why": [
+        "rows do not match the gold answer"
+      ],
+      "sql": "SELECT country, year, air_passengers FROM country_year WHERE is_middle_east AND year BETWEEN 2015 AND 2023 ORDER BY year;"
+    },
+    {
+      "id": "LY04",
+      "category": "latest year",
+      "question": "What is Morocco's latest health spending per person?",
+      "why": [
+        "rows do not match the gold answer",
+        "reply kind 'no_data', expected text"
+      ],
+      "sql": "SELECT country, year, health_spend_per_capita_ppp FROM country_year WHERE iso3 = 'MAR' AND year = 2024 AND health_spend_per_capita_ppp IS NOT NULL;"
+    },
+    {
+      "id": "LY06",
+      "category": "latest year",
+      "question": "What is the latest life expectancy in Ghana and Kenya?",
+      "why": [
+        "rows do not match the gold answer"
+      ],
+      "sql": "SELECT country, year, life_expectancy_years FROM country_year WHERE iso3 IN ('GHA', 'KEN') AND life_expectancy_years IS NOT NULL ORDER BY country, year DESC LIMIT 1;"
+    },
+    {
+      "id": "FU03",
+      "category": "follow-up",
+      "question": "and Kenya?",
+      "why": [
+        "rows do not match the gold answer"
+      ],
+      "sql": "SELECT country, year, life_expectancy_years FROM country_year WHERE iso3 IN ('GHA', 'KEN') AND life_expectancy_years IS NOT NULL ORDER BY country, year DESC LIMIT 1;"
+    }
+  ],
+  "invalid_tests": [],
+  "model": "ollama:qwen2.5:7b-instruct",
+  "meta": {
+    "model": "ollama:qwen2.5:7b-instruct",
+    "note": "step 3 baseline",
+    "started": "2026-12-12T07:18:09",
+    "test_file": "test_questions.jsonl",
+    "test_sha": "82d8522be8b72279",
+    "prompt_version": "e2.0",
+    "worked_examples": 22,
+    "repair_attempts": 1,
+    "reasoning_effort": "default",
+    "commit": "cff36bb",
+    "python": "3.11.9",
+    "subset": false
+  },
+  "finished": "2026-12-12T07:29:40"
+}

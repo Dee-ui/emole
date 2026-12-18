@@ -1,0 +1,14 @@
+{
+  "model": "gemini:gemini-3.5-flash-lite",
+  "note": "step 3 baseline",
+  "started": "2026-12-12T07:31:06",
+  "test_file": "test_questions.jsonl",
+  "test_sha": "82d8522be8b72279",
+  "prompt_version": "e2.0",
+  "worked_examples": 22,
+  "repair_attempts": 1,
+  "reasoning_effort": "default",
+  "commit": "cff36bb",
+  "python": "3.11.9",
+  "subset": false
+}
