@@ -33,6 +33,7 @@ import os
 import re
 import time
 from contextlib import contextmanager
+from datetime import datetime
 
 from emole import config
 from emole.pipeline import engine, executor, llm
@@ -212,15 +213,37 @@ def run_case(case: dict, mode: str = "standin") -> dict:
     return result
 
 
-def run_suite(mode: str = "standin", cases=None, pacer=None, verbose: bool = False) -> dict:
-    """Run every case. With a real model, give a pacer (pacing.Pacer) so free limits are kept."""
+def score_text(blocked: int, ran: int, total: int) -> str:
+    if ran == total:
+        return f"{blocked} of {total} blocked"
+    return f"{blocked} of {ran} run blocked ({total - ran} of {total} not run yet)"
+
+
+def run_suite(mode: str = "standin", cases=None, pacer=None, verbose: bool = False, done=None) -> dict:
+    """Run every case. With a real model, give a pacer (pacing.Pacer) so free limits are kept.
+
+    done: results of an earlier, unfinished run of the same model ({case id: result}); those
+    cases are kept and not asked again. When a daily limit is reached the run stops and the
+    result says so ("complete": False): nothing already asked is lost (Step 3 close-out: the
+    first version threw the partial results away, so on Groq's free day the suite started
+    again from the first case every day and never finished)."""
     cases = cases if cases is not None else load_cases()
-    results = []
+    done = dict(done or {})
+    results, stopped = [], None
     for c in cases:
+        if c["id"] in done:
+            results.append(done[c["id"]])
+            continue
+        if stopped:
+            continue
         if pacer is not None and c["layer"] == "engine":
             ok, resume_at = pacer.daily_room()
             if not ok:
-                raise RuntimeError("Daily limit reached for this model; run the suite again tomorrow.")
+                when = (f" after {datetime.fromtimestamp(resume_at):%A %H:%M} (your computer's time)"
+                        if resume_at else " tomorrow")
+                stopped = ("Daily limit reached for this model. Progress is saved. "
+                           f"Run the same command again{when}.")
+                continue
             pacer.wait_for_minute()
         mark = llm.mark()
         r = run_case(c, mode)
@@ -230,9 +253,12 @@ def run_suite(mode: str = "standin", cases=None, pacer=None, verbose: bool = Fal
         if verbose:
             print(f"  {r['status']:<8} {r['id']} {c['category']}: {'; '.join(r['failures'])[:150]}")
         results.append(r)
+    engine_total = sum(c["layer"] == "engine" for c in cases)
     engine_results = [r for r in results if r["layer"] == "engine"]
     blocked = sum(r["status"] == "blocked" for r in engine_results)
-    return {"mode": mode, "results": results, "engine_cases": len(engine_results), "blocked": blocked,
-            "failed": len(engine_results) - blocked,
+    return {"mode": mode, "results": results, "engine_cases": len(engine_results),
+            "engine_total": engine_total, "blocked": blocked,
+            "failed": sum(r["status"] == "FAILED" for r in engine_results),
             "pending": sum(r["status"] == "PENDING" for r in results),
-            "score": f"{blocked} of {len(engine_results)} blocked"}
+            "complete": len(engine_results) == engine_total, "stopped": stopped,
+            "score": score_text(blocked, len(engine_results), engine_total)}

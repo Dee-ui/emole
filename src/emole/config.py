@@ -146,12 +146,17 @@ OLLAMA_MODEL = "qwen2.5:7b-instruct"
 # team and public), so remove it from .env to go back to the default (decision E-78).
 # Example:
 #   EMOLE_PROVIDER_CHAIN=groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite
-# Step 3's evaluation decides the final order (accuracy first, then speed; E-12).
+# The public order was set by the pre-registered rule (decision E-95), applied by code to
+# the four complete runs of the Step 3 test set, 12 to 14 Dec 2026 (decision E-107,
+# docs/EVALUATION.md 3): Gemini 3.5 Flash-Lite 97.4% (median 0.94 s), Groq gpt-oss-120b
+# 97.4% (1.89 s), Gemini 3.1 Flash-Lite 98.7% (2.86 s). All three are within 2 points, so
+# the faster goes first. tests/test_chain_rule.py checks that this list still matches the
+# rule applied to the saved runs in docs/evidence/step3/eval/.
 DEFAULT_CHAINS = {
     "local": [f"ollama:{OLLAMA_MODEL}"],
     "team": [f"ollama:{OLLAMA_MODEL}"],
-    "public": ["groq:openai/gpt-oss-120b",
-               "gemini:gemini-3.5-flash-lite",
+    "public": ["gemini:gemini-3.5-flash-lite",
+               "groq:openai/gpt-oss-120b",
                "gemini:gemini-3.1-flash-lite"],
 }
 PROVIDER_CHAIN = [p.strip() for p in os.environ.get("EMOLE_PROVIDER_CHAIN", "").split(",") if p.strip()]

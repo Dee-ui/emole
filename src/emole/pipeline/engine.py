@@ -11,17 +11,22 @@ The steps, in order:
   0. Quick chat    greetings, "who are you" and requests for opinions are answered by code
                    first, so they never cost a follow-up call (decision E-84).
   1. Follow-up     "and Ghana?" is rewritten into a full question from the chat history
-                   (shown as "Understood as: ..."). If that fails and the message cannot
-                   stand alone, Emolé asks for the full question (kind 'unclear', E-83).
+                   (shown as "Understood as: ..."). When only the country changes, code
+                   swaps it with no model call (E-110). If a rewrite fails and the message
+                   cannot stand alone, Emolé asks for the full question (kind 'unclear', E-83).
                    Thanks ("great, and Kenya") is checked after this step, as before.
   2. Guards        no model call when we already know the answer is "no":
                      - a place name that matches nothing       -> "I don't recognise ..."
                      - a year outside every measure's years     -> "The latest for X is YEAR"
   3. Write SQL     the model gets the question plus NAME HINTS (exact codes from names.py)
-                   and writes ONE query, or NO_SQL for chat.
-  4. Check + run   code checks the SQL (checks.py): names, group maths, per person, and
-                   one table with no joins. Certain problems are fixed instantly
-                   in code; anything else goes back to the model ONCE with the reason.
+                   and writes ONE query, or NO_SQL for chat. A cause question that names a
+                   place and a measure gets one more request for the numbers (E-112).
+  4. Check + run   code checks the SQL (checks.py): names, group maths, per person, one
+                   table with no joins, the asked year, each country's own latest year, a
+                   group as a whole, whole-group rankings and several countries' latest
+                   values (the last five from the Step 3 close-out, E-108). Certain
+                   problems are fixed instantly in code; anything else goes back to the
+                   model ONCE with the reason.
                    Hard checks must pass; soft checks only ask while a repair is left.
                    The query then runs read-only (executor.py).
   5. Empty guard   no rows, or only empty values -> "I found no matching data" + the years
@@ -54,6 +59,17 @@ from emole.pipeline.columns import COLUMNS, columns_in
 YEAR = re.compile(r"\b(19\d{2}|20\d{2})\b")
 BUSY_TEXT = ("I'm getting a lot of questions right now and every model I use is busy. Please try "
              "again in a minute.")
+CAUSE_REPAIR = ("This is a data question: it names a place and a measure. Do not answer it in words. "
+                "Return the measures side by side over the years asked, or since 2000 (rule 11). Code "
+                "adds a note that the figures cannot show a cause.")
+
+
+def cause_data_question(question: str, res) -> bool:
+    """'Why did Nigeria's inflation rise in 2024?' names a place and a measure: the numbers
+    exist, so it gets them side by side with the cause note, never a chat reply (rule 11).
+    Step 3 close-out: the local model answered this with NO_SQL (security case C03)."""
+    return bool(notes.CAUSE_WORDS.search(question) and columns_in(question) and res.places
+                and not responder.OPINION.search(question))
 
 
 def _blank(df) -> bool:
@@ -164,6 +180,11 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
         # 3. Write SQL
         hints = names.hints_text(res)
         sql = nl_to_sql.generate_sql(question, hints)
+        first_try = 0
+        if sql == "NO_SQL" and cause_data_question(question, res):
+            out["checks"].append("NO_SQL for a cause question about data: asked once more for the numbers")
+            sql = nl_to_sql.repair_sql(question, hints, sql, CAUSE_REPAIR)
+            out["repaired"], first_try = True, 1           # that was this question's one repair
         out["sql"] = sql
         if sql == "NO_SQL":
             out["kind"] = "chat"
@@ -172,13 +193,13 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
 
         # 4. Check, fix, run, repair
         df, shown = None, ""
-        for attempt in range(config.SQL_REPAIR_ATTEMPTS + 1):
+        for attempt in range(first_try, config.SQL_REPAIR_ATTEMPTS + 1):
             last = attempt >= config.SQL_REPAIR_ATTEMPTS
-            out["sql"], fixed = checks.apply_instant_fixes(question, out["sql"])
+            out["sql"], fixed = checks.apply_instant_fixes(question, out["sql"], res)
             out["fixed_in_code"] += [f for f in fixed if f not in out["fixed_in_code"]]
             problem = checks.hard_problem(question, res, out["sql"])
             if not problem and not last:
-                problem = checks.soft_problem(question, out["sql"])
+                problem = checks.soft_problem(question, out["sql"], res)
             shown = problem or ""
             if not problem:
                 try:

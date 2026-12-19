@@ -11,6 +11,8 @@ What is measured:
     income groups) with how many countries each has
   - the bloc columns with their member counts
   - every country and territory, with its ISO3 code (for name matching)
+  - on request, one country's own latest year with a value for one column (Step 3
+    close-out: a column's latest year can have values for only some countries)
 """
 from emole import config
 from emole.pipeline import executor
@@ -21,6 +23,7 @@ BLOC_COLUMNS = {"is_ecowas": "ECOWAS", "is_african_union": "African Union", "is_
 REQUIRED_MACROS = ("pop_avg", "gdp_avg")
 
 _cache = {"mtime": None, "facts": None}
+_own_latest = {"mtime": None, "years": {}}
 
 
 class DatabaseOutOfDate(RuntimeError):
@@ -75,6 +78,26 @@ def get_facts() -> dict:
 
 def column(name: str) -> dict:
     return get_facts()["columns"][name]
+
+
+def country_latest_year(iso3: str, col: str):
+    """The latest year with a value of `col` for one country, or None (no value, or an unknown
+    column). Measured from the database and kept until the database file changes."""
+    if col not in get_facts()["columns"] or not iso3.isalpha() or len(iso3) != 3:
+        return None
+    stamp = (str(config.DB_PATH), config.DB_PATH.stat().st_mtime if config.DB_PATH.exists() else None)
+    if _own_latest["mtime"] != stamp:
+        _own_latest.update(mtime=stamp, years={})
+    key = (iso3, col)
+    if key not in _own_latest["years"]:
+        con = executor.connect()
+        try:
+            year = con.execute(f"SELECT MAX(year) FROM country_year WHERE iso3 = ? AND {col} IS NOT NULL",
+                               [iso3]).fetchone()[0]
+        finally:
+            con.close()
+        _own_latest["years"][key] = _int(year)
+    return _own_latest["years"][key]
 
 
 def coverage_sentence(col: str) -> str:

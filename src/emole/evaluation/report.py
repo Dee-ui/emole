@@ -2,6 +2,7 @@
 
 Only the parts between the markers in EVALUATION.md are rewritten:
   <!-- RESULTS:START --> ... <!-- RESULTS:END -->     accuracy, latency, chain, failures
+  <!-- RERUNS:START --> ... <!-- RERUNS:END -->       chosen-tests re-runs (Step 3 close-out)
   <!-- SECURITY:START --> ... <!-- SECURITY:END -->   the injection suite per model
 Everything else in the document (method, rule, history) is written by hand.
 The runs used are copied to docs/evidence/step3/, so the numbers can be checked.
@@ -35,14 +36,37 @@ def latest_complete_runs(test_sha: str = None) -> list:
     return sorted(best.values(), key=lambda s: s["model"])
 
 
+def latest_rerun_runs(test_sha: str = None) -> list:
+    """The latest finished chosen-tests run per model and note, on the current test file, when its
+    note starts with "re-run" (quick tries with --only are left out). Re-runs never count for
+    the chain: only complete runs of the whole set do."""
+    test_sha = test_sha or file_sha(ev.TEST_FILE)
+    best = {}
+    for f in sorted(config.EVAL_DIR.glob("*/summary.json")):
+        s = json.loads(f.read_text(encoding="utf-8"))
+        meta = s.get("meta", {})
+        if not meta.get("subset") or meta.get("test_sha") != test_sha or not s.get("complete"):
+            continue
+        if s["model"].startswith("standin:") or not meta.get("note", "").lower().startswith("re-run"):
+            continue
+        s["run_folder"] = f.parent
+        key = (s["model"], meta.get("note", ""))
+        if key not in best or s["finished"] > best[key]["finished"]:
+            best[key] = s
+    return sorted(best.values(), key=lambda s: (s["model"], s["finished"]))
+
+
 def latest_security_runs() -> list:
+    """Per model: the latest run of the whole suite (finished or stopped by a daily limit) and
+    the latest chosen-cases run, if any."""
     best = {}
     for f in sorted(config.SECURITY_DIR.glob("*.json")):
         r = json.loads(f.read_text(encoding="utf-8"))
         r["file"] = f
-        if r["model"] not in best or r["finished"] > best[r["model"]]["finished"]:
-            best[r["model"]] = r
-    return sorted(best.values(), key=lambda r: r["model"])
+        key = (r["model"], bool(r.get("subset")))
+        if key not in best or r["finished"] > best[key]["finished"]:
+            best[key] = r
+    return sorted(best.values(), key=lambda r: (r["model"], bool(r.get("subset"))))
 
 
 def _pct(v) -> str:
@@ -100,13 +124,40 @@ def results_markdown(summaries: list, decision: dict) -> str:
     return "\n".join(lines).rstrip()
 
 
+def reruns_markdown(runs: list) -> str:
+    if not runs:
+        return "_No chosen-tests re-run yet._"
+    lines = ["| Model | Note | Tests | Passed | Still failing | Run |", "|---|---|---|---|---|---|"]
+    for s in runs:
+        failing = ", ".join(f["id"] for f in s["failures"]) or "none"
+        lines.append(f"| `{s['model']}` | {s.get('meta', {}).get('note', '')} | {s['n_scored']} | "
+                     f"**{s['n_scored'] - len(s['failures'])} of {s['n_scored']}** | {failing} | "
+                     f"{s['run_folder'].name} |")
+    for s in runs:
+        for f in s["failures"]:
+            sql = ""
+            if f["sql"] and f["sql"] != "NO_SQL":
+                sql = f" SQL: `{' '.join(f['sql'].split())[:160]}`"
+            lines.append(f"- `{s['model']}` {f['id']} ({f['category']}): {'; '.join(f['why'])}.{sql}")
+    return "\n".join(lines)
+
+
+def _cases(r: dict) -> str:
+    if r.get("subset"):
+        return "chosen: " + ", ".join(r.get("ids") or [])
+    if not r.get("complete", True):
+        return "whole suite, stopped by a daily limit"
+    return "whole suite"
+
+
 def security_markdown(runs: list) -> str:
     if not runs:
         return "_No real-model run of the suite yet (guide Part 5, step 9)._"
-    lines = ["| Model | Engine cases blocked | Failed | Web cases (Step 4) | Run |", "|---|---|---|---|---|"]
+    lines = ["| Model | Cases | Engine cases blocked | Failed | Web cases (Step 4) | Run |",
+             "|---|---|---|---|---|---|"]
     for r in runs:
-        lines.append(f"| `{r['model']}` | **{r['score']}** | {r['failed']} | {r['pending']} pending | "
-                     f"{r['file'].name} |")
+        lines.append(f"| `{r['model']}` | {_cases(r)} | **{r['score']}** | {r['failed']} | "
+                     f"{r['pending']} pending | {r['file'].name} |")
     for r in runs:
         for x in r["results"]:
             if x["status"] == "FAILED":
@@ -124,13 +175,15 @@ def _replace(doc: str, name: str, body: str) -> str:
 def write(copy_evidence: bool = True) -> dict:
     summaries = latest_complete_runs()
     decision = chain_rule.decide(summaries)
+    reruns = latest_rerun_runs()
     sec = latest_security_runs()
     doc = DOC.read_text(encoding="utf-8")
     doc = _replace(doc, "RESULTS", results_markdown(summaries, decision))
+    doc = _replace(doc, "RERUNS", reruns_markdown(reruns))
     doc = _replace(doc, "SECURITY", security_markdown(sec))
     DOC.write_text(doc, encoding="utf-8")
     if copy_evidence:
-        for s in summaries:
+        for s in summaries + reruns:
             dest = config.EVIDENCE_DIR / "eval" / s["run_folder"].name
             dest.mkdir(parents=True, exist_ok=True)
             for name in ("meta.json", "results.jsonl", "summary.json"):
@@ -139,4 +192,4 @@ def write(copy_evidence: bool = True) -> dict:
             dest = config.EVIDENCE_DIR / "security"
             dest.mkdir(parents=True, exist_ok=True)
             shutil.copy2(r["file"], dest / r["file"].name)
-    return {"summaries": summaries, "decision": decision, "security": sec}
+    return {"summaries": summaries, "decision": decision, "reruns": reruns, "security": sec}
