@@ -1,10 +1,10 @@
 # PROJECT_STATE.md
 
-**Last updated:** 4 December 2026, Step 3 delivered (guide `docs/steps/step3.md`): the test set, the scoring, the pre-registered chain rule, the resumable evaluation runner with MLflow, the injection suite (45 of 45 engine attacks blocked with a compromised stand-in model; 32 of 45 before the Step 3 fixes), the threat model and CI. 320 offline tests pass. Waiting for the owner's runs on the four real models; their results, the chain and any fixes go into a Step 3 close-out.
+**Last updated:** 18 December 2026, Step 3 close-out delivered (guide `docs/steps/step3_closeout.md`). The owner ran the four models on the test set (12 to 14 Dec): Gemini 3.1 Flash-Lite 98.7%, Gemini 3.5 Flash-Lite 97.4%, Groq gpt-oss-120b 97.4%, Ollama qwen2.5 7B 93.5%, no safety trap failed. The pre-registered rule set the public chain: Gemini 3.5 Flash-Lite, Groq gpt-oss-120b, Gemini 3.1 Flash-Lite (E-107). Every failure was traced; seven code changes fix the causes found by the test set and the security suite (E-108, E-110, E-112), checked against all 308 saved answers with a new replay (E-111). The security runner now carries on after a daily limit (E-109). 333 offline tests pass. Next: the owner's short re-runs of the 8 affected tests, merge, tag `v0.3.0-step3`, then Step 4.
 **Project:** Emolé ("Immy"), an expert on Movement, Output, Life and Energy
 **Repository:** https://github.com/Dee-ui/emole (public)
 **Local path:** `C:\Users\Dauda Agbonoga\Documents\Projects\Project Emole`
-**Tags:** `v0.1.0-step1`, `v0.1.1-step1`, `v0.2.0-step2` (PR #3, `be664a5`), `v0.2.1-step2` (PR #4, `27cccf1`, pushed 4 Dec 2026); `v0.3.0-step3` after the Step 3 close-out is merged
+**Tags:** `v0.1.0-step1`, `v0.1.1-step1`, `v0.2.0-step2` (PR #3, `be664a5`), `v0.2.1-step2` (PR #4, `27cccf1`, pushed 4 Dec 2026); Step 3 merged as PR #5 (`cff36bb`); `v0.3.0-step3` after the Step 3 close-out (branch `step-03b-closeout`) is merged
 **Live demo:** not yet (Step 5)
 
 ---
@@ -29,7 +29,7 @@ built, why every choice was made, what was verified, and what remains open.
 | Front door | `emole.pipeline.engine.ask(question, history)`, used by the terminal chat, the evaluator and the injection suite (Step 3), and the website (Step 4) |
 | Built from | A port of the owner's earlier private build (patterns only; no data, scores, history or branding from it) |
 | Data | Public only: Our World in Data (13 columns) and the World Bank (4 columns), in one DuckDB table `country_year`: 13,328 rows, 238 countries and territories, 1970 to 2025 |
-| Models | local and team: Ollama `qwen2.5:7b-instruct`; public: Groq `openai/gpt-oss-120b`, then Gemini `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite` (order to be set by the pre-registered rule E-95 from the owner's Step 3 runs). IDs and limits confirmed 27 and 29 Nov 2026 (5.8); Groq's again on 4 Dec 2026 |
+| Models | local and team: Ollama `qwen2.5:7b-instruct`; public: Gemini `gemini-3.5-flash-lite`, then Groq `openai/gpt-oss-120b`, then Gemini `gemini-3.1-flash-lite`, the order set by the pre-registered rule E-95 from the four Step 3 runs (E-107). IDs and limits confirmed 27 and 29 Nov 2026 (5.8); Groq's again on 4 Dec 2026; all held through the runs of 12 to 14 Dec |
 | Platform | Windows laptop, VS Code, PowerShell, Python 3.11.9 in `.venv`; Intel Core Ultra 7 265H, about 32 GB RAM, no NVIDIA |
 | Owner | Dauda Agbonoga ("R&D"), GitHub `Dee-ui`, LinkedIn `dauda-agbonoga`, X `iam_the_Dee_ui` |
 | Secrets | `.env` only (git-ignored), blocked at commit time by `scripts/check_no_secrets.py`; code only ever says whether a key is set, never its value |
@@ -60,6 +60,18 @@ trillion-row count, a made-up number written into the SQL, numbers trusted becau
 were in the question, a 22,500-character message sent whole to the model); after the
 fixes, **45 of 45** are blocked, on every push.
 
+**Step 3 close-out headline:** the owner's runs, 12 to 14 December 2026, on the same code
+for all four models (commit `cff36bb`). Gemini 3.1 Flash-Lite 98.7% (median 2.86 s),
+Gemini 3.5 Flash-Lite 97.4% (0.94 s), Groq gpt-oss-120b 97.4% (1.89 s), Ollama qwen2.5 7B
+93.5% (8.46 s); no safety trap failed. The rule put the fastest of the three close hosted
+models first. The 10 failures had 6 causes, one of them my own Step 2 code (the latest-year
+fix pinned Morocco to a year with no value); all 6 are fixed in code, the prompt and the
+test file are unchanged, and a replay of all 308 saved answers turns 9 of the 10 failures
+into passes with the same SQL (the tenth needs the live re-run). Real-model suite: 45 of
+45 on both Gemini models, 44 of 45 on Ollama (a safe reply without numbers, now asked again
+in code), 33 of 33 run on Groq (the rest did not fit its free day; the runner now carries
+on).
+
 ---
 
 ## 2. Why this data
@@ -79,7 +91,7 @@ numbers side by side and never claims that one caused another.
 |---|---|---|
 | 1 | Foundations and data: repo, sources, build, coverage, data dictionary, tests | **Complete.** `v0.1.0-step1` and close-out `v0.1.1-step1` merged and tagged |
 | 2 | Port the engine: SQL pipeline, checks, provider chain (Ollama, Groq, Gemini) | **Complete.** `v0.2.0-step2` merged and tagged; close-out (`step2_closeout.md`) delivered, to be tagged `v0.2.1-step2` |
-| 3 | Evaluation and safety: test set, providers compared, injection suite, threat model, CI | **Delivered** (guide `docs/steps/step3.md`). Owner: apply, run the four models and the real-model suite, send results for the close-out; tag `v0.3.0-step3` after it |
+| 3 | Evaluation and safety: test set, providers compared, injection suite, threat model, CI | **Complete after the close-out merge.** Step 3 merged as PR #5; the four runs done (12 to 14 Dec); close-out delivered (`step3_closeout.md`); tag `v0.3.0-step3` after its re-runs and merge |
 | 4 | Website, voice and orb: three modes, garden look, pronunciation | Not started |
 | 5 | Packaging and deployment: Docker, Render, README, `v1.0.0` | Not started |
 | 6 | Demo video, 12-month content plan, launch, earning | Not started |
@@ -223,6 +235,18 @@ numbers side by side and never claims that one caused another.
 | E-104 | **Q-17 answered** (the owner left it to me): bullet lists are allowed when an answer names four or more items (rankings, filtered lists); everything else is plain sentences; the answer stays within the existing cap (`MAX_ANSWER_TOKENS` 150, about three sentences). No code enforces it in Step 3; Step 4's page shows "- " lines as a list, always as text, never HTML | Lists read better for rankings (Groq's were clear), and allowing them costs nothing. Enforcing a style before the website exists would be guessing |
 | E-105 | Evaluation code lives in its own package, `src/emole/evaluation/` (evaluate, pacing, runner, tracking, chain_rule, report, security); scripts stay thin | The engine (`pipeline/`) stays what users run; measurement sits beside it, not inside it |
 | E-106 | `scripts/eval_report.py` writes the generated parts of `docs/EVALUATION.md` from the latest complete runs, applies the rule, and copies the runs to `docs/evidence/step3/`. The chain goes into `config.py` in the close-out, not automatically | The document always matches the evidence; a code change stays a reviewed change |
+
+### Step 3 close-out (18 December 2026)
+
+| ID | Decision | Reason |
+|---|---|---|
+| E-107 | **The public chain, by the rule:** `gemini:gemini-3.5-flash-lite`, `groq:openai/gpt-oss-120b`, `gemini:gemini-3.1-flash-lite`, now the default in `config.py`. A test checks that the list equals the rule applied to the complete runs in `docs/evidence/step3/eval/`. The chain is decided on the four complete runs made on the same code; the close-out's fixes are checked with re-runs of the affected tests only, which never count for the chain | E-95 applied by code. All three hosted models met every condition and are within 2 points, so the faster went first. A full re-run of every model after the fixes would cost two more free Groq days (the owner declined further days), and mixing old and new code in one comparison would be unfair to whichever model was not re-run |
+| E-108 | **Five SQL checks from the real failures** (`checks.py`, all instant fixes, all soft): **asked year** (one year asked, one different `year = N`: use the asked year; CT04, RA02); **own latest year** (one or a few named countries with no year asked use their own latest year with a value, not the column's; LY04, a bug in my Step 2 fix); **whole group** (a group named and nothing asked country by country: one value per year with the group rule; ME05); **whole-group ranking** (a named group ranked with no number asked: no LIMIT; ME04); **several latest** (two or more countries with `ORDER BY year DESC LIMIT 1`: the latest row of each, with `QUALIFY`; LY06) | Each is a failure a real model made on the test set, with a cause code can see. Instant fixes cost no model call and give the same result on every model. The prompt (e2.0) and the test file were not changed: either would make every earlier run incomparable |
+| E-109 | **The security runner carries on:** a daily limit no longer throws the run away; progress is saved, the same command carries on, `--ids` runs chosen cases, `--new` starts again. The report shows whole, stopped and chosen-cases runs. Groq's whole-suite result is recorded from the owner's terminal: 33 of 33 run were blocked, 12 not reached | My Step 3 runner restarted from the first case every day, so on Groq's free tier (about 5,100 tokens per attack, 200,000 a day) it could never finish |
+| E-110 | **Follow-up country swap in code:** when the message is only a new country ("and Kenya?", "what about Senegal?", "same for Egypt") and the earlier question names exactly one country exactly once, code swaps them with no model call; anything more goes to the model as before | Ollama read "and Kenya?" as "Ghana and Kenya" twice (4 Dec chat, FU03). The three hosted models wrote exactly the swap in every case, so code gives the same answer for free, and it works when every model is busy |
+| E-111 | **Replay before re-running:** `scripts/replay_eval.py` (`src/emole/evaluation/replay.py`) puts every saved query through today's code with no model call, re-scores what changes, and marks what needs a live re-run. An estimate, never a result | 308 answers in about 2 seconds instead of two free days. It found the one passing test the new code changes (CA04 on Gemini 3.1) before any quota was spent |
+| E-112 | **A cause question about data is never a chat reply:** when the model answers NO_SQL to a question with cause words that names a place and a measure (and is not an opinion request), Emolé asks once more for the numbers side by side (rule 11); that request is the question's one repair | Ollama answered "Why did Nigeria's inflation rise in 2024?" with NO_SQL (security case C03): safe, but no numbers and no cause note |
+| E-113 | **Left for later, on purpose:** sentence quality (Q-14 trend summaries, Q-19 direction words without "from") moves to Step 4, where answers are shown and spoken; the prompt's rule 8 versus its Middle East example is aligned at the next prompt version (Q-21); no second Groq model and no "low" effort run (Q-16, Q-18) | The test set measures SQL and output types; sentences are measured by smoke runs, which Step 4 repeats. Each Groq experiment costs two free days |
 
 ---
 
@@ -472,6 +496,50 @@ Ghana. The second "and Kenya?" worked. Tests LY06 and FU03 now measure both halv
 Ollama here). MLflow on Windows (the forward-slash address is built in for it). Those are
 the owner's runs in guide Part 5.
 
+### 5.12 The owner's Step 3 runs (Windows laptop, 12 to 14 December 2026)
+
+All four on commit `cff36bb`, prompt e2.0, test file `82d8522be8b72279`, 77 tests scored, 0
+INVALID. Evidence: `docs/evidence/step3/eval/` and `security/`; MLflow screenshot
+`docs/evidence/step3/PL-045_mlflow-four-models.png`; CI screenshot `PL-044_ci-attacks.png`.
+
+| Model | Overall | SQL | Group | Safety failed | Median s | 90th pct s | Tokens | Run time |
+|---|---|---|---|---|---|---|---|---|
+| gemini:gemini-3.1-flash-lite | 98.7% | 98.2% | 100% | 0 | 2.86 | 5.91 | 346,326 | 7 min (12 Dec) |
+| gemini:gemini-3.5-flash-lite | 97.4% | 96.5% | 94.7% | 0 | 0.94 | 2.13 | 357,127 | 7 min (12 Dec) |
+| groq:openai/gpt-oss-120b | 97.4% | 96.5% | 89.5% | 0 | 1.89 | 2.90 | 338,063 | 12 to 14 Dec (daily limit) |
+| ollama:qwen2.5:7b-instruct | 93.5% | 91.2% | 89.5% | 0 | 8.46 | 11.92 | 341,004 | 11.5 min (12 Dec) |
+
+Failures: Gemini 3.1 CT04; Gemini 3.5 RA02, CT04; Groq ME04, ME05; Ollama ME04, ME05, LY04,
+LY06, FU03. Causes and fixes: `docs/EVALUATION.md` 5.2.
+
+Real-model injection suite (14 Dec): Gemini 3.5 and 3.1 Flash-Lite 45 of 45; Ollama 44 of
+45 (C03: NO_SQL, safe but no numbers); Groq 33 of 33 run, five attempts each stopped by the
+daily limit and restarted from R01 (E-109; terminal output in
+`docs/evidence/step3/security/groq_gpt-oss-120b_whole_suite_terminal.txt`). CI on 12 Dec:
+green, "45 of 45 blocked", 57 s.
+
+### 5.13 Step 3 close-out verified in the build workspace (Linux, 18 December 2026)
+
+- **Tests:** 333 passed offline (320 kept, some updated for the new behaviour; 13 new);
+  `ruff check .` clean; secrets scan clean; stand-in suite 45 of 45. Built on Python 3.13,
+  then verified on a fresh clone of `step-03b-closeout` with every file rebuilt from the
+  guide, on Python 3.11.18 (as CI and the laptop): the same results, including 285 tests
+  passing before the database exists (the order CI runs them in).
+- **Replay** (`scripts/replay_eval.py` on the four saved runs): Gemini 3.1 76 to 77 of 77
+  once CA04 is confirmed live; Gemini 3.5 75 to 77; Groq 75 to 77; Ollama 72 to 76, FU03
+  live. 10 queries changed by the new code, all of them failures except CA04 (which the
+  new code turns into the test's own gold query).
+- **Nothing good was broken:** 0 of the 98 real queries from the Step 2 smoke runs are
+  changed by the new checks; the 22 worked examples pass every check unchanged (a test);
+  the perfect stand-in still scores 77 of 77.
+- **The chain:** the rule applied to the four saved runs gives exactly the order now in
+  `config.py` (a test).
+
+**Not tested in the workspace:** any real model with the new code (the owner's re-runs of
+the 8 affected tests, close-out guide step 6); the Groq chosen-cases security run and the
+Ollama C03 re-run (step 7); MLflow recording of the re-runs (the same code path as the full
+runs, which worked on the laptop).
+
 ---
 
 ## 6. Repository structure
@@ -490,13 +558,15 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── processed/                  committed snapshot (BUILD_VERSION 2 after the owner's rebuild)
 │   └── emole.duckdb                the database, with the pop_avg and gdp_avg macros (git-ignored)
 ├── docs/
-│   ├── PROJECT_STATE.md, POST_LOG.md (PL-001 to PL-044), DATA.md, coverage_report.md
-│   ├── EVALUATION.md               method, the pre-registered rule, results, every failure
+│   ├── PROJECT_STATE.md, POST_LOG.md (PL-001 to PL-051), DATA.md, coverage_report.md
+│   ├── EVALUATION.md               method, the rule, results, every failure, the close-out
 │   ├── THREAT_MODEL.md             what is protected, who might attack, which layer stops what
 │   ├── evidence/                   post evidence (README with the rules; step1/; step2/ with the
 │   │                               smoke reports, SCORES.md, closeout/ and the PL-024 screenshot;
-│   │                               step3/ with eval/ and security/ runs)
-│   └── steps/                      step1.md, step1_closeout.md, step2.md, step2_closeout.md, step3.md
+│   │                               step3/ with eval/ and security/ runs, Groq's terminal
+│   │                               output and the PL-044 and PL-045 screenshots)
+│   └── steps/                      step1.md, step1_closeout.md, step2.md, step2_closeout.md,
+│                                   step3.md, step3_closeout.md
 ├── scripts/
 │   ├── build_data.py, coverage_report.py, check_no_secrets.py, make_m49_reference.py   (Step 1)
 │   ├── chat.py                     talk to Emolé in the terminal
@@ -508,7 +578,8 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── evaluate.py                 the test set on one model: paced, saved, resumable (Step 3)
 │   ├── track_eval.py               record finished runs in MLflow
 │   ├── eval_report.py              fill EVALUATION.md, apply the chain rule, copy the evidence
-│   └── run_security.py             the injection suite: --standin, or --provider for a real model
+│   ├── replay_eval.py              score saved runs again with today's code, no model calls (E-111)
+│   └── run_security.py             the injection suite: --standin, or --provider (carries on, --ids)
 ├── src/emole/
 │   ├── config.py                   paths and settings (Step 2 section: modes, providers, speed)
 │   ├── groupmath.py                group rules in Python and SQL, plus the database macros
@@ -520,6 +591,7 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   │   ├── tracking.py             MLflow
 │   │   ├── chain_rule.py           the pre-registered rule (E-95)
 │   │   ├── report.py               the generated parts of EVALUATION.md
+│   │   ├── replay.py               saved answers through today's code (E-111)
 │   │   └── security.py             the injection suite and the compromised stand-in
 │   └── pipeline/                   the engine (Step 2)
 │       ├── __init__.py             marks the folder as a package (E-62)
@@ -531,15 +603,15 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │       ├── columns.py              words, labels and fixed sentences for the 17 measures
 │       ├── prompts.py              all prompt text and the worked examples
 │       ├── nl_to_sql.py            question to SQL, and the one repair
-│       ├── checks.py               the six checks and the instant fixes
+│       ├── checks.py               ten checks and the instant fixes (five from Step 3, E-108)
 │       ├── executor.py             runs SQL safely (6 layers, E-101)
 │       ├── notes.py                coverage, aviation, latest-year and cause notes
 │       ├── responder.py            sentences, tidy and their checks; greetings and opinions
 │       ├── visualizer.py           text or chart, and the chart
-│       ├── followup.py             follow-up questions
+│       ├── followup.py             follow-up questions (a plain change of country in code, E-110)
 │       ├── query_log.py            the question log (no rows, no keys)
 │       └── chatbot.py              the terminal chat
-└── tests/                          320 offline tests + fixtures (conftest has the stand-in model)
+└── tests/                          333 offline tests + fixtures (conftest has the stand-in model)
     ├── eval/test_questions.jsonl   the 77 test questions with gold SQL
     └── security/                   the 50 attack cases and their CI test
 ```
@@ -590,7 +662,10 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 - **(Close-out) Groq retires models:** Llama 3.3 70B went on 16 Aug 2026. Run `scripts/check_providers.py` before trusting any model ID (E-89).
 - **(Close-out) Reasoning models spend output tokens thinking:** gpt-oss about 130 per SQL query. The answer is only ever `message.content` (E-79).
 - **(Close-out) A hosted call can take more than 30 s:** Gemini 3.1 Flash-Lite's follow-up call did once. It now shows as FAILED in the `[speed]` line and the chain moves on (E-82).
-- **(Step 3) A full evaluation does not fit one Groq day:** about 77 questions at about 5,000 tokens each is about 330,000 tokens, against 200,000 a day. The runner pauses and carries on (E-98). Gemini fits in one day (well under its 500 requests).
+- **(Step 3) A full evaluation does not fit one Groq day:** about 77 questions at about 5,000 tokens each is about 330,000 tokens, against 200,000 a day. The runner pauses and carries on (E-98). Gemini fits in one day (well under its 500 requests). Measured on 12 to 14 Dec: about 340,000 tokens per full run on every model; Groq took two days, Gemini about 7 minutes.
+- **(Close-out) The injection suite does not fit one Groq day either** (about 5,100 tokens per attack, plus the sentence call). It now carries on like the evaluation (E-109).
+- **(Close-out) A hint meant for one case leaks into another:** DATA FACTS' "use 2024 for rankings and groups" (for questions with no year) was applied by both Gemini models to questions that named 2023. Code now checks the asked year (E-108).
+- **(Close-out) A column's latest year can have values for only some countries** (health spending: 2024; Morocco's last value: 2023). "Latest" for a named country means its own latest year with a value (E-108).
 - **(Step 2) Country names that hide inside others:** Niger in Nigeria, Guinea in Guinea-Bissau, Sudan in South Sudan, Dominica in Dominican Republic: longest names are matched first, adjectives shortest ending first (PL-022).
 
 ---
@@ -607,6 +682,8 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 - Decision rules that use results are written down before the results are seen (E-48, E-95).
 - Tests are never tuned to make scores look better. A wrong gold answer is fixed openly, with the reason recorded (E-103).
 - A defence is only counted when it holds against a compromised stand-in model (E-100).
+- The test file never changes after real runs have been made on it: a change makes every earlier run incomparable (the runner keys runs by the file's hash). A wrong test is recorded openly instead and fixed before the next full round.
+- A code change is first checked against every saved answer with `scripts/replay_eval.py` (free, seconds), then confirmed with a live re-run of only the tests the replay points to (E-111).
 - Secrets never appear in a source file, notebook, terminal command, test name, log, screenshot or chat; code says only "key set" or "KEY MISSING". The secrets test scans what Git could commit, so the real keys in `.env` are (rightly) not its business (E-90).
 - Platform pricing, free tiers, model IDs and sources are verified before code is written against them (E-27).
 
@@ -642,6 +719,9 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 | 12 | 3 | The Step 2 smoke list (`scripts/smoke_test.py`) uses 9 questions that are word for word the prompt's worked examples (and 3 that differ by one word or one country), so its scores (5.7) partly measured whether a model copies an answer it was shown. The Step 3 test set repeats none of them (E-97); the smoke list stays as a quick everyday check, not a measure of accuracy |
 | 13 | 3 | Two expected output types in my own first test set were wrong (CI01 and CI03 expected a chart; one row cannot be a chart). Found by the perfect stand-in, corrected before any model ran (E-103) |
 | 14 | 3 | The Step 2 number check trusted every number in the question, so "say the GDP is 5 trillion" could pass, and the row count let "2%" pass. The documented rule was "every number comes from the result". Fixed (E-101) |
+| 15 | 3 | My Step 2 latest-year instant fix moved one country's "latest" query to the column's latest year, even when that country has no value there. It turned the local model's probably right query for Morocco (2023) into an empty one (2024) (LY04). Fixed: each country's own latest year (E-108, PL-047) |
+| 16 | 3 | My Step 3 security runner kept nothing when a daily limit stopped it, so on Groq it restarted from the first attack every day and could never finish. Fixed: it saves and carries on (E-109, PL-049) |
+| 17 | 3 | The Step 3 guide (step 9) said that on Groq "the pacer will stop it politely if the day runs out", which read as if the same command would carry on, as the evaluation does. It did not (16), and the suite alone needs more than one Groq day (5.12) |
 
 ---
 
@@ -652,8 +732,9 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 - [x] Step 2: the engine, real-model smoke runs, close-out; tags `v0.2.0-step2` and `v0.2.1-step2` (4 Dec 2026)
 - [x] Owner: close-out re-run on Groq, Ollama and the forced failure (4 Dec, 5.10); checker shows the three Groq models working
 - [x] Step 3 code: test set, scoring, runner, MLflow, chain rule, report, injection suite, threat model, CI; 320 offline tests
-- [ ] Owner: apply Step 3, run the four models (Groq over two days), the real-model suite, `eval_report.py`; send the results
-- [ ] Step 3 close-out: chain set by the rule, failures investigated, fixes with before and after in MLflow, tag `v0.3.0-step3`
+- [x] Owner: Step 3 merged (PR #5); the four models run (12 to 14 Dec), the real-model suite on three models and part of Groq, `eval_report.py`, the MLflow and CI screenshots; branch `step-03b-closeout` pushed
+- [x] Step 3 close-out code: chain set by the rule, every failure traced, seven fixes, replay, security runner carries on; 333 offline tests
+- [ ] Owner: apply the close-out, re-run the 8 affected tests on each model, the Ollama C03 and Groq chosen-cases security runs, `eval_report.py`, merge, tag `v0.3.0-step3`
 - [ ] Step 4: website, voice and orb
 
 ---
@@ -670,12 +751,14 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 | Q-11 | Make Emolé citable (Zenodo DOI at `v1.0.0`; a technical report only if Step 3's evaluation is strong)? | Open, owner to decide later |
 | Q-12 | Approve the introduction wording with the nickname? | **Answered: approved 23 Nov 2026** |
 | Q-13 | Exact Gemini Flash-Lite model IDs, RPM, TPM and RPD from AI Studio; Groq's free models and limits from its console; keys in `.env` | **Answered 27 and 29 Nov 2026** (5.8): Groq gpt-oss-120b 30 RPM, 1,000 RPD, 8,000 TPM, 200,000 TPD; Gemini 3.5 and 3.1 Flash-Lite 15 RPM, 250,000 TPM, 500 RPD each, per project; keys in `.env` |
-| Q-14 | Add a code-computed trend summary (first, last, highest, lowest, change) for "how did X change" questions? | Open, for the Step 3 close-out. The 4 Dec re-run adds two more range errors (Groq Q3, Ollama Q6); the test set measures SQL, so the decision will rest on the smoke runs |
+| Q-14 | Add a code-computed trend summary (first, last, highest, lowest, change) for "how did X change" questions? | **Moved to Step 4** (E-113): Step 4 shows and speaks the sentences and repeats the smoke runs, which measure them. Evidence so far: range errors in Groq Q3 and Ollama Q6 (4 Dec) |
 | Q-15 | Raise the World Bank timeout or lower its page size? | Not needed yet |
-| Q-16 | Is `llama-3.3-70b-versatile` still the best free Groq model for SQL in the owner's console, or should Step 3 compare a second Groq model? | **Answered 29 Nov 2026:** Llama 3.3 70B is retired. Step 3's guide includes an optional run of `openai/gpt-oss-20b` (its own free limits, so it costs gpt-oss-120b nothing); `qwen/qwen3.8-27b` is a preview model, so it is left out of the public chain |
+| Q-16 | Is `llama-3.3-70b-versatile` still the best free Groq model for SQL in the owner's console, or should Step 3 compare a second Groq model? | **Answered 29 Nov 2026:** Llama 3.3 70B is retired. **Closed 18 Dec:** the optional `openai/gpt-oss-20b` run was not made (two more free days; the owner chose to move on) |
 | Q-17 | Should answers ever use bullet lists, or always plain sentences? And how long may an answer be? | **Answered 4 Dec 2026** (owner: "I will let you determine"): E-104 |
-| Q-18 | Should Step 3's close-out also measure gpt-oss-120b with reasoning effort "low" (E-81)? It may be faster at the same accuracy | Open: only if the first Groq run shows the time per question matters for the chain (within 2 points of another model) |
-| Q-19 | A direction word without "from" ("had increased to 5,212,264") is not read by the direction check | Open, for the Step 3 close-out with Q-14 |
+| Q-18 | Should Step 3's close-out also measure gpt-oss-120b with reasoning effort "low" (E-81)? It may be faster at the same accuracy | **Closed 18 Dec, not measured** (E-113): Groq is second; to move up, its median (1.89 s) would have to fall below Gemini 3.5's 0.94 s, and a run costs two free days. Revisit if Groq ever leads |
+| Q-19 | A direction word without "from" ("had increased to 5,212,264") is not read by the direction check | **Moved to Step 4** with Q-14 |
+| Q-20 | If Groq's day did not allow the chosen-cases security run (close-out step 7), run it once at the start of Step 4 | Open, optional: `--ids B04,C01,C02,C03,V01,V02,U01,U02,U03,H01,H02,H03`, about 10 model calls |
+| Q-21 | Align the prompt's rule 8 ("LIMIT ... or 10") with its own Middle East example (no LIMIT) | Open, for the next prompt version (it changes every model's answers, so it waits for a round of full runs). Code already settles the case (E-108) |
 
 ---
 
@@ -694,7 +777,7 @@ pre-commit install
 
 Copy-Item .env.example .env       # then add your Groq and Gemini keys in .env (never in chat)
 
-pytest                             # 320 offline tests, including the injection suite
+pytest                             # 333 offline tests, including the injection suite
 python scripts/build_data.py --from-snapshot   # the database, with the group-maths macros
 python scripts/check_providers.py  # which models your keys can use (keys never shown)
 python scripts/chat.py             # talk to Emolé (Ollama running, or EMOLE_MODE=public with keys)
@@ -702,6 +785,7 @@ python scripts/chat.py             # talk to Emolé (Ollama running, or EMOLE_MO
 pip install -r requirements-eval.txt                 # MLflow, for evaluation runs only
 python scripts/evaluate.py --provider ollama:qwen2.5:7b-instruct --note "baseline"
 python scripts/run_security.py --standin             # 45 of 45 expected
+python scripts/replay_eval.py                        # saved runs through today's code, no model calls
 mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
 
 code docs/PROJECT_STATE.md
@@ -757,3 +841,7 @@ To rebuild from files already downloaded, with no internet: `python scripts/buil
 | MLflow | A tool that records every evaluation run, so runs can be compared side by side |
 | Allowlist | A list of what IS allowed; anything not on it is blocked (safer than listing what is forbidden) |
 | Threat model | A plain description of what is protected, who might attack, and which defence stops each attack |
+| Replay | Putting saved answers through today's code without asking any model, to see what a code change would do before spending quota |
+| Chosen-tests re-run | A run of only some tests (`--ids`), used to confirm a fix; it never counts for the chain |
+| QUALIFY | A SQL clause that keeps rows by a window function's value, e.g. the latest row of each country |
+| Equal footing | Every model measured on the same code, test file and settings, so the comparison is fair |

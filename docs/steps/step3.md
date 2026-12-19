@@ -1,9 +1,9 @@
 # Step 3: evaluation and safety
 
 **Date:** 4 December 2026
-**Branch:** `step-03-evaluation-safety` (code) and later `step-03b-closeout` (your results) &nbsp; **Tag:** `v0.3.0-step3`, after the close-out
+**Branch:** `step-03-evaluation-safety` (code) and later `step-03b-closeout` (your results) &nbsp; **Tag:** `v0.3.0-step3`, after the close-out....
 **Time needed:** about 1 hour for the files, checks and pull request; then the model runs, spread over 2 to 3 days because of Groq's daily limit (most of that time the computer just waits)
-**Before you start:** `main` up to date with `v0.2.1-step2`, the `.venv` active, Ollama installed, your keys in `.env`.
+**Before you start:** `main` up to date with `v0.2.1-step2`, the `.venv` active, Ollama installed, your keys in `.env`..
 
 Sir, this guide builds Step 3. In one sentence: Emolé can now be **measured honestly on
 every model** and **attacked on purpose**, and both happen automatically.
