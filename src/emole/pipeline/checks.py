@@ -10,8 +10,15 @@ can fix it in one repair. Where the fix is certain, code makes it at once
                group rule (SUM, pop_avg, gdp_avg, MEDIAN), never AVG()        (hard, fixed in code)
   per person   "per person" on a total (air passengers ...) must divide by
                population                                                     (hard, fixed in code)
-  latest year  no year asked: never a year after the column's latest; rankings
-               and groups use the broad-coverage year                         (soft, fixed in code)
+  asked year   one year asked: the SQL's single "year = N" must be that year  (soft, fixed in code)
+  latest year  no year asked: one or a few countries use their OWN latest year
+               with a value; rankings and groups use the broad-coverage year  (soft, fixed in code)
+  whole group  a group named, nothing country by country asked: one value per year
+               for the group, never a row per member country                  (soft, fixed in code)
+  whole-group ranking  "rank the Middle East countries" with no number: every member,
+               no LIMIT                                                       (soft, fixed in code)
+  several latest  two or more countries with ORDER BY year DESC LIMIT 1 keeps one
+               country only: keep the latest row of EACH country              (soft, fixed in code)
   rankings     "which countries" must rank countries, not groups              (soft)
   no joins     one table, read once: no JOIN and no "FROM a, b". A join can attach
                one country's number to another country's name (decision E-04, made
@@ -19,6 +26,10 @@ can fix it in one repair. Where the fix is certain, code makes it at once
 
 Hard checks must pass before the query runs. Soft checks only ask for a repair when a
 repair attempt is still left, so they never block an answer.
+
+The five checks marked Step 3 close-out (asked year, own latest year, whole group,
+whole-group ranking, several latest) were added after the four-model evaluation: each one
+is a failure a real model made on the test set (decision E-108, docs/EVALUATION.md 6).
 """
 import json
 import re
@@ -26,7 +37,7 @@ import re
 import duckdb
 
 from emole.groupmath import RULE_FUNCTION
-from emole.pipeline import catalog
+from emole.pipeline import catalog, names
 from emole.pipeline.columns import AVIATION
 
 AGG_FUNCS = ("sum", "avg", "mean", "median", "pop_avg", "gdp_avg")
@@ -38,6 +49,15 @@ PER_PERSON = re.compile(r"\bper (person|capita|head|citizen|inhabitant|resident)
                         r"\bper (1,?000|thousand|100|hundred|million) (people|persons|inhabitants)\b", re.I)
 WHICH_COUNTRIES = re.compile(r"\b(which|what|top|bottom|rank|ranking|list)\b[^?]*\bcountr(y|ies)\b", re.I)
 GROUPING = ("continent", "subregion", "wb_region", "income_group")
+RANGE_WORDS = re.compile(r"\b(since|from|between|after|before|until|till|through)\b"
+                         r"|\bto\s+(19[7-9]\d|20\d\d)\b", re.I)
+RANK_ALL = re.compile(r"\b(rank|ranks|ranked|ranking|order|sort|sorted|list)\b", re.I)
+NUMBER_WORDS = re.compile(r"\b(top|bottom|first|last|few|one|two|three|four|five|six|seven|eight|nine|ten|"
+                          r"eleven|twelve|fifteen|twenty)\b", re.I)
+COUNTRY_WISE = re.compile(r"\b(which|rank\w*|order|sort\w*|list|top|bottom|highest|lowest|most|least|"
+                          r"fewest|best|worst|countr(y|ies)|each|every|members?|nations?|compare\w*|"
+                          r"versus|vs)\b", re.I)
+YEAR_EQUALS = re.compile(r"\byear\s*=\s*(\d{4})\b")
 
 
 # ---------------------------------------------------------------------------
@@ -72,11 +92,7 @@ def _group_by(sql: str) -> str:
 
 def single_country(sql: str) -> bool:
     """True when the query is about exactly one country (iso3 = 'NGA')."""
-    codes = set(re.findall(r"\biso3\s*=\s*'([A-Z]{3})'", sql))
-    in_lists = re.findall(r"\biso3\s+in\s*\(([^)]*)\)", sql, re.I)
-    for lst in in_lists:
-        codes |= set(re.findall(r"'([A-Z]{3})'", lst))
-    return len(codes) == 1
+    return len(_codes(sql)) == 1
 
 
 def across_countries(sql: str) -> bool:
@@ -204,12 +220,27 @@ def fix_per_person(question: str, sql: str):
 # ---------------------------------------------------------------------------
 # LATEST YEAR (soft, fixed in code)
 # ---------------------------------------------------------------------------
+def _codes(sql: str) -> set:
+    """The iso3 codes the query filters on: iso3 = 'NGA' and iso3 IN ('NGA', 'KEN')."""
+    codes = set(re.findall(r"\biso3\s*=\s*'([A-Z]{3})'", sql))
+    for lst in re.findall(r"\biso3\s+in\s*\(([^)]*)\)", sql, re.I):
+        codes |= set(re.findall(r"'([A-Z]{3})'", lst))
+    return codes
+
+
 def _target_year(sql: str, ranking: bool):
     cols = metric_columns(sql)
     if not cols:
         return None
     if ranking:
         return min((catalog.column(c)["broad_year"] or catalog.column(c)["latest_year"]) for c in cols)
+    # one or a few named countries: each country's OWN latest year with a value. The column's
+    # latest year can have values for only some countries: Morocco's health spending ends in
+    # 2023 while the column runs to 2024, and pinning 2024 returned no data (Step 3, LY04).
+    own = [catalog.country_latest_year(code, c) for code in _codes(sql) for c in cols]
+    own = [y for y in own if y is not None]
+    if own:
+        return min(own)
     return min(catalog.column(c)["latest_year"] for c in cols)
 
 
@@ -289,15 +320,179 @@ def join_problem(sql: str):
 
 
 # ---------------------------------------------------------------------------
+# ASKED YEAR (soft, fixed in code). Step 3: both Gemini models answered "the 10 countries
+# with the highest internet use in 2023" with year = 2024, the broad-coverage year shown
+# in DATA FACTS for rankings with NO year named (CT04, RA02).
+# ---------------------------------------------------------------------------
+def _asked_year(question: str):
+    asked = set(YEAR_IN_TEXT.findall(question))
+    if len(asked) != 1 or RANGE_WORDS.search(question):
+        return None
+    return asked.pop()
+
+
+def asked_year_problem(question: str, sql: str):
+    want = _asked_year(question)
+    years = set(YEAR_EQUALS.findall(sql))
+    if not want or len(years) != 1:
+        return None
+    got = years.pop()
+    if got != want:
+        return f"The question asks about {want}, so filter year = {want}, not year = {got}."
+    return None
+
+
+def fix_asked_year(question: str, sql: str):
+    if not asked_year_problem(question, sql):
+        return None
+    return YEAR_EQUALS.sub(f"year = {_asked_year(question)}", sql)
+
+
+# ---------------------------------------------------------------------------
+# WHOLE GROUP (soft, fixed in code). Step 3: "How did air passengers in the Middle East
+# change from 2015 to 2023?" came back as one line per member country (ME05). A group
+# named with nothing asked country by country means the group as one: one value per year,
+# with each column's own group rule, as in the prompt's worked examples.
+# ---------------------------------------------------------------------------
+def _plain_select(sql: str):
+    """(start, end, items) of a SELECT list made only of plain column names, else None."""
+    head = re.match(r"(?is)\s*select\s+(.*?)\s+from\s", sql)
+    if not head:
+        return None
+    items = [i.strip() for i in head.group(1).split(",")]
+    if not all(re.fullmatch(r"\w+", i) for i in items):
+        return None
+    return head.start(1), head.end(1), items
+
+
+def _whole_group_parts(question: str, sql: str, res):
+    if len(res.groups) != 1 or res.countries or res.world or COUNTRY_WISE.search(question):
+        return None
+    if aggregates(sql) or _group_by(sql) or re.search(r"\blimit\b", sql, re.I):
+        return None
+    plain = _plain_select(sql)
+    if not plain:
+        return None
+    cols = catalog.get_facts()["columns"]
+    items = plain[2]
+    metrics = [i for i in items if i in cols]
+    rest = set(items) - set(metrics)
+    if not metrics or "year" not in rest or not rest & {"country", "iso3"}:
+        return None
+    if rest - {"country", "iso3", "year"}:
+        return None
+    return plain, metrics
+
+
+def whole_group_problem(question: str, sql: str, res=None):
+    res = res if res is not None else names.resolve(question)
+    if not _whole_group_parts(question, sql, res):
+        return None
+    return (f"The question asks about {res.groups[0].name} as a whole: combine its countries into one "
+            "value per year with each column's group rule (GROUP BY year), not one row per country.")
+
+
+def fix_whole_group(question: str, sql: str, res=None):
+    res = res if res is not None else names.resolve(question)
+    parts = _whole_group_parts(question, sql, res)
+    if not parts:
+        return None
+    (_, end, _), metrics = parts
+    label = re.sub(r"\s*\(.*\)\s*$", "", res.groups[0].name).replace("'", "''")
+    select = ", ".join([f"'{label}' AS group_name", "year"]
+                       + [f"{RULE_FUNCTION[catalog.column(c)['rule']]}({c}) AS {c}" for c in metrics])
+    rest = re.sub(r"(?is)\s+order\s+by\s+.*$", "", sql[end:].rstrip().rstrip(";").rstrip())
+    return f"SELECT {select}{rest} GROUP BY year ORDER BY year;"
+
+
+# ---------------------------------------------------------------------------
+# WHOLE-GROUP RANKING (soft, fixed in code). Step 3: "Rank the Middle East countries by life
+# expectancy in 2023." stopped at 10 of the 16 countries (ME04). Rule 8 of the prompt says
+# "LIMIT the number asked for, or 10", while its own Middle East example has no LIMIT. When
+# a named group is ranked and no number is asked, every member is listed.
+# ---------------------------------------------------------------------------
+LIMIT_AT_END = re.compile(r"\s+limit\s+\d+\s*;?\s*$", re.I)
+
+
+def _whole_group_limit(question: str, sql: str, res):
+    if not RANK_ALL.search(question) or NUMBER_WORDS.search(question):
+        return None
+    if re.search(r"\d", YEAR_IN_TEXT.sub("", question)):
+        return None
+    if not res.groups or res.countries or _group_by(sql) or aggregates(sql):
+        return None
+    if not re.search(r"\border\s+by\b", sql, re.I):
+        return None
+    if not re.search(r"(?is)^\s*select\b.*?\bcountry\b.*?\bfrom\b", sql):
+        return None
+    return LIMIT_AT_END.search(sql)
+
+
+def whole_group_limit_problem(question: str, sql: str, res=None):
+    res = res if res is not None else names.resolve(question)
+    if not _whole_group_limit(question, sql, res):
+        return None
+    return (f"The question ranks every country in {res.groups[0].name} and asks for no number, "
+            "so list them all: no LIMIT.")
+
+
+def fix_whole_group_limit(question: str, sql: str, res=None):
+    res = res if res is not None else names.resolve(question)
+    m = _whole_group_limit(question, sql, res)
+    if not m:
+        return None
+    return sql[:m.start()] + (";" if sql.rstrip().endswith(";") else "")
+
+
+# ---------------------------------------------------------------------------
+# SEVERAL LATEST (soft, fixed in code). Step 3 and the owner's chat on 4 Dec: "the latest life
+# expectancy in Ghana and Kenya" was written ORDER BY country, year DESC LIMIT 1, which keeps
+# Ghana only (LY06). The fix keeps the latest row of each country instead.
+# ---------------------------------------------------------------------------
+LATEST_ONE = re.compile(r"(?is)\s+order\s+by\s+([^;]*?)\s+limit\s+1\s*;?\s*$")
+
+
+def _several_latest(sql: str):
+    if len(_codes(sql)) < 2 or aggregates(sql) or _group_by(sql):
+        return None
+    m = LATEST_ONE.search(sql)
+    if not m or not re.search(r"\byear\s+desc\b", m.group(1), re.I):
+        return None
+    return m
+
+
+def several_latest_problem(sql: str):
+    if not _several_latest(sql):
+        return None
+    return ("The question names several countries, but ORDER BY year DESC LIMIT 1 keeps one row only. "
+            "Keep the latest row of EACH country.")
+
+
+def fix_several_latest(sql: str):
+    m = _several_latest(sql)
+    if not m:
+        return None
+    return (sql[:m.start()] + " QUALIFY row_number() OVER (PARTITION BY iso3 ORDER BY year DESC) = 1 "
+            "ORDER BY country;")
+
+
+# ---------------------------------------------------------------------------
 # ALL TOGETHER
 # ---------------------------------------------------------------------------
-def apply_instant_fixes(question: str, sql: str):
+def apply_instant_fixes(question: str, sql: str, res=None):
     """Returns (sql, list of fixes made). Each fix is kept only if its check then passes."""
+    res = res if res is not None else names.resolve(question)
     made = []
     steps = (
+        ("asked year", lambda s: asked_year_problem(question, s), lambda s: fix_asked_year(question, s)),
+        ("whole group", lambda s: whole_group_problem(question, s, res),
+         lambda s: fix_whole_group(question, s, res)),
         ("per person", lambda s: per_person_problem(question, s), lambda s: fix_per_person(question, s)),
         ("group maths", group_maths_problem, fix_group_maths),
         ("latest year", lambda s: latest_year_problem(question, s), lambda s: fix_latest_year(question, s)),
+        ("whole-group ranking", lambda s: whole_group_limit_problem(question, s, res),
+         lambda s: fix_whole_group_limit(question, s, res)),
+        ("several latest", several_latest_problem, fix_several_latest),
     )
     for name, problem, fix in steps:
         if problem(sql):
@@ -313,5 +508,8 @@ def hard_problem(question: str, res, sql: str):
             or group_maths_problem(sql))
 
 
-def soft_problem(question: str, sql: str):
-    return latest_year_problem(question, sql) or ranking_problem(question, sql)
+def soft_problem(question: str, sql: str, res=None):
+    res = res if res is not None else names.resolve(question)
+    return (asked_year_problem(question, sql) or latest_year_problem(question, sql)
+            or ranking_problem(question, sql) or whole_group_problem(question, sql, res)
+            or whole_group_limit_problem(question, sql, res) or several_latest_problem(sql))

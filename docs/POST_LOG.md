@@ -372,5 +372,61 @@ writes every LinkedIn and X post from this file, so the content comes from real 
 - **What happened:** CI runs the whole injection suite on every push and pull request, with the pretend model that obeys the attacker and pretend keys in the environment, and no real keys at all. The README shows the badge and the score. If a change ever reopens a hole, the build fails before it can merge.
 - **Real numbers:** 45 engine attacks per push; 50 in the file (5 wait for the website); 320 tests in all.
 - **Why it matters:** a security test that only runs once protects only that day.
-- **Evidence:** `.github/workflows/ci.yml`; the README badge; a CI run screenshot (to capture after the PR).
+- **Evidence:** `.github/workflows/ci.yml`; the README badge; the CI run screenshot `docs/evidence/step3/PL-044_ci-attacks.png` (12 Dec 2026, "45 of 45 blocked", 57 s for the whole job).
 - **Angles:** LinkedIn: security regression tests in CI for LLM apps, with no API keys. X: "My chatbot gets attacked 45 times on every git push. On purpose."
+
+### PL-045: Four free models, one test set, and the most accurate one did not go first
+- **Step:** 3 (close-out)
+- **What happened:** Four models answered the same 77 test questions through the same front door between 12 and 14 December 2026. The rule that turns the scores into the public order had been written and committed before any of them ran: at least 75% overall, at least 75% on group questions, no failed safety trap, then accuracy first, but within 2 points the faster model goes first. Gemini 3.1 Flash-Lite scored highest, yet Gemini 3.5 Flash-Lite and Groq gpt-oss-120b were within 2 points and two to three times faster, so they lead the chain. Code applied the rule; nobody picked a favourite.
+- **Real numbers:** Gemini 3.1 Flash-Lite 98.7% (median 2.86 s); Gemini 3.5 Flash-Lite 97.4% (0.94 s); Groq gpt-oss-120b 97.4% (1.89 s); Qwen 2.5 7B on the laptop 93.5% (8.46 s). 0 safety traps failed by any model. Each run used about 340,000 tokens; the Gemini runs took about 7 minutes each, the laptop run 11.5 minutes, and the Groq run two days because of its 200,000 tokens a day. Public order: Gemini 3.5 Flash-Lite, Groq gpt-oss-120b, Gemini 3.1 Flash-Lite.
+- **Why it matters:** a rule written before the results makes the choice explainable and stops the results from shaping the rule. On a demo, a 1.3-point gap matters less than a visitor waiting three times as long.
+- **Evidence:** `docs/evidence/step3/PL-045_mlflow-four-models.png` (MLflow comparing the four runs); `docs/EVALUATION.md` sections 2, 3 and 5.1; `tests/test_chain_rule.py` (the config order must equal the rule's output on the saved runs).
+- **Angles:** LinkedIn: how I chose between free LLM providers with a pre-registered rule, and why the top scorer came third. X: "Most accurate model: 98.7%. It still came third. Here is the rule I wrote before I saw the scores."
+
+### PL-046: Asked about 2023, answered for 2024
+- **Step:** 3 (close-out)
+- **What happened:** Both Gemini models answered "the 10 countries with the highest internet use in 2023" with 2024's figures, and Gemini 3.5 did the same for South Asia's internet share in 2023. The prompt's data facts say "use 2024 for rankings and groups" for questions that name no year; the models applied it to questions that did name one. A new code check compares the year asked with the year in the query and puts the asked year back, with no second model call.
+- **Real numbers:** 3 of the 10 failures across the four models (CT04 on both Gemini models, RA02 on Gemini 3.5). With the check, all 3 queries give the right answer when replayed.
+- **Why it matters:** a helpful hint for one case can leak into another. The year a user typed is a fact code can check, so code checks it.
+- **Evidence:** `docs/EVALUATION.md` 5.2; `src/emole/pipeline/checks.py` ("asked year"); `tests/test_checks.py::test_the_asked_year_wins`.
+- **Angles:** LinkedIn: the instruction that was right for one question and wrong for the next. X: "I asked for 2023. Two models answered 2024, because my prompt told them to, for a different kind of question."
+
+### PL-047: My own fix broke a right answer
+- **Step:** 3 (close-out)
+- **What happened:** The local model was asked for Morocco's latest health spending per person and Emolé replied "I found no matching data". The model was not at fault: a Step 2 instant fix moved every "latest" query to the column's latest year, 2024, and Morocco's last value is from 2023. The fix now uses each named country's own latest year with a value.
+- **Real numbers:** health spending runs to 2024, but 2024 has values for only some countries; Morocco's latest is 2023 (606.04). 1 test (LY04) failed because of my code, not the model.
+- **Why it matters:** "fixed in code" is not automatically safer than the model. A deterministic fix needs its own test against the data's gaps.
+- **Evidence:** the saved run shows `fixed_in_code: ["latest year"]` next to the empty answer (`docs/evidence/step3/eval/ollama_qwen2.5_7b-instruct__20261212_071809/results.jsonl`, LY04); `tests/test_checks.py::test_one_country_uses_its_own_latest_year`.
+- **Angles:** LinkedIn: the day my guard-rail was the bug. X: "The model got it right. My 'safety fix' changed the year and found nothing."
+
+### PL-048: The prompt contradicted itself, and the models split along the line
+- **Step:** 3 (close-out)
+- **What happened:** "Rank the Middle East countries by life expectancy in 2023" got 10 of the 16 countries from Groq and the local model, and all 16 from both Gemini models. Rule 8 of the prompt says "LIMIT the number asked for, or 10"; the prompt's own worked example for the Middle East has no LIMIT. Two models followed the rule, two followed the example. A new code check lists every member when a named group is ranked and no number is asked. The prompt itself was not changed, because that would have meant repeating every full run, two days of them on Groq.
+- **Real numbers:** 16 countries in Emolé's Middle East list; 10 returned by 2 of 4 models, 16 by the other 2. A second Middle East question (air passengers from 2015 to 2023) came back as one line per country (134 and 144 rows) from the same two models instead of one total per year; another new check now answers a group as a whole when nothing is asked country by country.
+- **Why it matters:** when models disagree on the same question, read the prompt before blaming a model.
+- **Evidence:** `docs/EVALUATION.md` 5.2 (ME04, ME05); `src/emole/pipeline/prompts.py` (rule 8 and the "Rank the Middle East by CO2 per person" example).
+- **Angles:** LinkedIn: four models, two readings of one prompt. X: "My prompt said LIMIT 10. My example said list them all. The models split 2 to 2."
+
+### PL-049: The security run that could never finish
+- **Step:** 3 (close-out)
+- **What happened:** The injection suite on Groq's free tier stopped at its daily limit every time, and the next attempt began again from the first attack, because my first version of the runner saved nothing when it stopped. Each attack sends the SQL prompt (5,118 tokens on average on Groq, measured in the evaluation) and often a second call for the sentence, so 45 attacks need more than Groq's 200,000 tokens a day: the run could never reach the end. Every attack that did run was blocked. The runner now saves each answer, carries on from where it stopped, and can run chosen cases only.
+- **Real numbers:** 5 attempts; the furthest reached 33 of the 45 engine attacks, and 33 of 33 were blocked. 12 were never reached; 2 of them (the very long inputs) are stopped before any model call.
+- **Why it matters:** a long job on a free quota must be resumable, or it is not a job, it is a loop. The evaluation runner already was; the security runner was not.
+- **Evidence:** `docs/evidence/step3/security/groq_gpt-oss-120b_whole_suite_terminal.txt`; `scripts/run_security.py` (`--ids`, carrying on); `tests/test_runner.py::test_the_security_suite_carries_on_after_a_daily_limit`.
+- **Angles:** LinkedIn: designing evaluation jobs around free-tier quotas. X: "My security test started again from attack 1 every day, and never reached attack 45."
+
+### PL-050: Checking a fix against 308 saved answers in 2 seconds
+- **Step:** 3 (close-out)
+- **What happened:** Re-running every model after a code fix would have cost two more free days on Groq. Instead, a new replay script puts every saved query from every run through today's code with no model call: an unchanged query keeps its verdict, a changed one is run and scored again, and anything that now depends on the model is marked for a short live re-run of just those tests.
+- **Real numbers:** 308 saved answers (4 models times 77) replayed in about 2 seconds. 10 queries changed and 1 question is now read differently; with the same SQL, 9 of the 10 failures became passes and no passing test failed. 0 of the 98 real queries from the Step 2 smoke runs were changed by the new checks.
+- **Why it matters:** with free quotas, the cheapest check comes first; the live re-run then only needs the 8 tests the replay points to.
+- **Evidence:** `scripts/replay_eval.py`, `src/emole/evaluation/replay.py`; `docs/EVALUATION.md` 5.3.
+- **Angles:** LinkedIn: regression-testing an LLM app without calling the LLM. X: "Two days of API quota, or two seconds of replay? I checked my fix against 308 saved answers first."
+
+### PL-051: "and Kenya?" no longer needs a model
+- **Step:** 3 (close-out)
+- **What happened:** The local model twice read "and Kenya?" after a Ghana question as "Ghana and Kenya", and the answer came back about Ghana only (the owner's chat on 4 Dec, then test FU03). When a follow-up is only a new country and the earlier question names exactly one, code now swaps the one for the other. No model call is made, so it is faster, it cannot merge the two, and it still works when every model is busy.
+- **Real numbers:** 1 model call saved per such follow-up; 3 of the 5 follow-up tests (FU02, FU03, FU04) are now answered this way; the rewrite the 3 hosted models wrote was the same as the code's in every case.
+- **Why it matters:** if a task has one right answer that code can compute, a model adds only cost and risk.
+- **Evidence:** `src/emole/pipeline/followup.py` (`swap_country`); `tests/test_followup.py`; `tests/test_engine.py::test_a_new_country_needs_no_model_even_when_every_model_is_busy`.
+- **Angles:** LinkedIn: moving a step from the model back into code. X: "'and Kenya?' used to cost a model call and sometimes became 'Ghana and Kenya'. Now it costs nothing."

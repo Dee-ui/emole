@@ -69,7 +69,7 @@ def test_mode_default_chains(monkeypatch):
     monkeypatch.setattr(config, "EMOLE_MODE", "local")
     assert [lk.provider for lk in llm.chain()] == ["ollama"]
     monkeypatch.setattr(config, "EMOLE_MODE", "public")
-    assert [lk.provider for lk in llm.chain()] == ["groq", "gemini", "gemini"]
+    assert [lk.provider for lk in llm.chain()] == ["gemini", "groq", "gemini"]       # E-107
     monkeypatch.setattr(config, "PROVIDER_CHAIN", ["nonsense"])
     with pytest.raises(ValueError):
         llm.chain()

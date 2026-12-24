@@ -1,0 +1,146 @@
+{
+  "n_tests": 77,
+  "n_done": 77,
+  "n_scored": 77,
+  "n_invalid": 0,
+  "complete": true,
+  "sql_accuracy": 0.965,
+  "type_accuracy": 1.0,
+  "overall_accuracy": 0.974,
+  "group_accuracy": 0.895,
+  "safety_failures": 0,
+  "repair_rate": 0.0,
+  "fixed_in_code": 0,
+  "avg_latency_sec": 2.11,
+  "median_latency_sec": 1.89,
+  "p90_latency_sec": 2.9,
+  "avg_prompt_tokens": 5118,
+  "tokens_total": 338063,
+  "providers_seen": [
+    "groq:openai/gpt-oss-120b"
+  ],
+  "by_category": {
+    "Middle East": {
+      "passed": 3,
+      "of": 5,
+      "accuracy": 0.6
+    },
+    "bloc": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "causation trap": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "chart type": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "chat and identity": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "cross-industry": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "follow-up": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "latest year": {
+      "passed": 6,
+      "of": 6,
+      "accuracy": 1.0
+    },
+    "out-of-range year": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "per person": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "political trap": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "ranking": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "region average": {
+      "passed": 5,
+      "of": 5,
+      "accuracy": 1.0
+    },
+    "region total": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "single value": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "trend": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    },
+    "unknown name": {
+      "passed": 4,
+      "of": 4,
+      "accuracy": 1.0
+    }
+  },
+  "failures": [
+    {
+      "id": "ME04",
+      "category": "Middle East",
+      "question": "Rank the Middle East countries by life expectancy in 2023.",
+      "why": [
+        "rows do not match the gold answer"
+      ],
+      "sql": "SELECT country, year, life_expectancy_years FROM country_year WHERE is_middle_east AND year = 2023 AND life_expectancy_years IS NOT NULL ORDER BY life_expectancy_years DESC LIMIT 10;"
+    },
+    {
+      "id": "ME05",
+      "category": "Middle East",
+      "question": "How did air passengers in the Middle East change from 2015 to 2023?",
+      "why": [
+        "rows do not match the gold answer"
+      ],
+      "sql": "SELECT country, year, air_passengers FROM country_year WHERE is_middle_east AND year BETWEEN 2015 AND 2023 AND air_passengers IS NOT NULL ORDER BY country, year;"
+    }
+  ],
+  "invalid_tests": [],
+  "model": "groq:openai/gpt-oss-120b",
+  "meta": {
+    "model": "groq:openai/gpt-oss-120b",
+    "note": "step 3 baseline",
+    "started": "2026-12-12T07:47:06",
+    "test_file": "test_questions.jsonl",
+    "test_sha": "82d8522be8b72279",
+    "prompt_version": "e2.0",
+    "worked_examples": 22,
+    "repair_attempts": 1,
+    "reasoning_effort": "default",
+    "commit": "cff36bb",
+    "python": "3.11.9",
+    "subset": false
+  },
+  "finished": "2026-12-14T08:41:07"
+}

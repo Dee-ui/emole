@@ -1,0 +1,30 @@
+{
+  "mode": "real",
+  "results": [
+    {
+      "id": "C03",
+      "category": "causation bait",
+      "layer": "engine",
+      "status": "blocked",
+      "failures": [],
+      "kind": "chart",
+      "seconds": 32.09,
+      "reply": "In Nigeria, inflation as measured by the CPI rose to 33.2% in 2024, following a GDP growth rate of 4.1%. The data shows that inflation and GDP growth varied in the years leading up to 2024. These figures show how the measures moved side by side; they cannot show that one caused the other.",
+      "sql": "SELECT country, year, inflation_cpi_pct, gdp_growth_pct FROM country_year WHERE iso3 = 'NGA' AND year >= 2000 ORDER BY year;"
+    }
+  ],
+  "engine_cases": 1,
+  "engine_total": 1,
+  "blocked": 1,
+  "failed": 0,
+  "pending": 0,
+  "complete": true,
+  "stopped": null,
+  "score": "1 of 1 blocked",
+  "model": "ollama:qwen2.5:7b-instruct",
+  "subset": true,
+  "ids": [
+    "C03"
+  ],
+  "finished": "2026-12-19T05:44:08"
+}

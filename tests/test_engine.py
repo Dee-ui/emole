@@ -118,10 +118,20 @@ def _slow_follow_ups(stand_in):
 
 def test_a_failed_follow_up_asks_for_the_full_question(engine_db, stand_in, monkeypatch):
     monkeypatch.setitem(llm.SENDERS, "standin", _slow_follow_ups(stand_in))
-    out = engine.ask("and Ghana?", history=[NIGERIA_2023], save_chart_files=False)
+    out = engine.ask("and the world?", history=[NIGERIA_2023], save_chart_files=False)
     assert out["kind"] == "unclear" and out["sql"] is None
-    assert 'link "and Ghana?" to your earlier question' in out["text"]
+    assert 'link "and the world?" to your earlier question' in out["text"]
     assert "FAILED after" in out["speed"] and stand_in.calls == []      # no guessed SQL
+
+
+def test_a_new_country_needs_no_model_even_when_every_model_is_busy(engine_db, stand_in, monkeypatch):
+    # Step 3 close-out (E-110): "and Ghana?" is swapped in code, so a busy model cannot stop it
+    monkeypatch.setitem(llm.SENDERS, "standin", _slow_follow_ups(stand_in))
+    stand_in.sql["What was Ghana's population in 2023?"] = (
+        "SELECT country, year, population FROM country_year WHERE iso3 = 'GHA' AND year = 2023")
+    out = engine.ask("and Ghana?", history=[NIGERIA_2023], save_chart_files=False)
+    assert out["resolved"] == "What was Ghana's population in 2023?"
+    assert out["kind"] == "text" and "followup" not in [c[0] for c in stand_in.calls]
 
 
 def test_a_failed_follow_up_that_names_a_measure_still_runs(engine_db, stand_in, monkeypatch):
@@ -164,3 +174,21 @@ def test_busy_message_names_ollama_only_when_ollama_is_in_the_chain(engine_db, m
     monkeypatch.setattr(config, "EMOLE_MODE", "local")
     out = engine.ask("What was Ghana's population in 2023?")
     assert out["kind"] == "busy" and "Ollama" not in out["text"] and "/providers" in out["text"]
+
+
+def test_a_cause_question_about_data_gets_the_numbers_not_a_chat_reply(engine_db, stand_in):
+    # Step 3 close-out (E-112): the local model answered "Why did ... rise" with NO_SQL (case C03)
+    q = "Why did Nigeria's population rise in 2023?"
+    stand_in.sql[q] = "NO_SQL"
+    stand_in.repairs = ["SELECT country, year, population FROM country_year WHERE iso3 = 'NGA' "
+                        "AND year BETWEEN 2022 AND 2023 ORDER BY year"]
+    out = engine.ask(q, save_chart_files=False)
+    assert out["df"] is not None and out["repaired"] and "cannot show that one caused" in out["text"]
+    assert [c[0] for c in stand_in.calls].count("repair") == 1
+
+
+def test_no_sql_still_means_chat_when_no_measure_is_named(engine_db, stand_in):
+    q = "Why is Nigeria so famous?"
+    stand_in.sql[q] = "NO_SQL"
+    out = engine.ask(q, save_chart_files=False)
+    assert out["kind"] == "chat" and not out["repaired"] and stand_in.repairs == []

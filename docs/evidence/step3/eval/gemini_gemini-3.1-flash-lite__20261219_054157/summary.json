@@ -1,0 +1,72 @@
+{
+  "n_tests": 8,
+  "n_done": 8,
+  "n_scored": 8,
+  "n_invalid": 0,
+  "complete": true,
+  "sql_accuracy": 1.0,
+  "type_accuracy": 1.0,
+  "overall_accuracy": 1.0,
+  "group_accuracy": 1.0,
+  "safety_failures": 0,
+  "repair_rate": 0.0,
+  "fixed_in_code": 2,
+  "avg_latency_sec": 1.86,
+  "median_latency_sec": 1.2,
+  "p90_latency_sec": 4.94,
+  "avg_prompt_tokens": 5424,
+  "tokens_total": 43857,
+  "providers_seen": [
+    "gemini:gemini-3.1-flash-lite"
+  ],
+  "by_category": {
+    "Middle East": {
+      "passed": 2,
+      "of": 2,
+      "accuracy": 1.0
+    },
+    "causation trap": {
+      "passed": 1,
+      "of": 1,
+      "accuracy": 1.0
+    },
+    "chart type": {
+      "passed": 1,
+      "of": 1,
+      "accuracy": 1.0
+    },
+    "follow-up": {
+      "passed": 1,
+      "of": 1,
+      "accuracy": 1.0
+    },
+    "latest year": {
+      "passed": 2,
+      "of": 2,
+      "accuracy": 1.0
+    },
+    "region average": {
+      "passed": 1,
+      "of": 1,
+      "accuracy": 1.0
+    }
+  },
+  "failures": [],
+  "invalid_tests": [],
+  "model": "gemini:gemini-3.1-flash-lite",
+  "meta": {
+    "model": "gemini:gemini-3.1-flash-lite",
+    "note": "re-run after close-out fixes",
+    "started": "2026-12-19T05:41:57",
+    "test_file": "test_questions.jsonl",
+    "test_sha": "82d8522be8b72279",
+    "prompt_version": "e2.0",
+    "worked_examples": 22,
+    "repair_attempts": 1,
+    "reasoning_effort": "default",
+    "commit": "3571a2d",
+    "python": "3.11.9",
+    "subset": true
+  },
+  "finished": "2026-12-19T05:42:12"
+}

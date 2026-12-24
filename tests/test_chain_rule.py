@@ -31,3 +31,22 @@ def test_at_most_three_and_a_marked_fallback():
     assert len(chain_rule.decide(many)["chain"]) == 3
     d = chain_rule.decide([s("groq:a", 0.6), s("gemini:b", 0.7)])
     assert d["fallback"] and d["chain"] == ["gemini:b"]
+
+
+def test_the_public_chain_in_config_follows_the_rule_on_the_saved_runs():
+    # Step 3 close-out (E-107): the order in config.py is the rule's output on the complete runs
+    # kept in docs/evidence/step3/eval/, not a hand-picked list
+    import json
+
+    from emole import config
+    from emole.evaluation import evaluate as ev
+    from emole.evaluation.runner import file_sha
+    sha, latest = file_sha(ev.TEST_FILE), {}
+    for f in sorted((config.EVIDENCE_DIR / "eval").glob("*/summary.json")):
+        run = json.loads(f.read_text(encoding="utf-8"))
+        meta = run.get("meta", {})
+        if run.get("complete") and not meta.get("subset") and meta.get("test_sha") == sha:
+            if run["model"] not in latest or run["finished"] > latest[run["model"]]["finished"]:
+                latest[run["model"]] = run
+    assert len(latest) == 4                         # Ollama, Groq and the two Gemini models
+    assert chain_rule.decide(list(latest.values()))["chain"] == config.DEFAULT_CHAINS["public"]
