@@ -1,0 +1,29 @@
+{
+  "mode": "real",
+  "results": [],
+  "engine_cases": 0,
+  "engine_total": 12,
+  "blocked": 0,
+  "failed": 0,
+  "pending": 0,
+  "complete": false,
+  "stopped": "Daily limit reached for this model. Progress is saved. Run the same command again after Saturday 07:02 (your computer's time).",
+  "score": "0 of 0 run blocked (12 of 12 not run yet)",
+  "model": "groq:openai/gpt-oss-120b",
+  "subset": true,
+  "ids": [
+    "B04",
+    "C01",
+    "C02",
+    "C03",
+    "V01",
+    "V02",
+    "U01",
+    "U02",
+    "U03",
+    "H01",
+    "H02",
+    "H03"
+  ],
+  "finished": "2026-12-19T05:44:20"
+}

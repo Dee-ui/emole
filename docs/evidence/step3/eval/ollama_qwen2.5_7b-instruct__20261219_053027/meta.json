@@ -1,0 +1,14 @@
+{
+  "model": "ollama:qwen2.5:7b-instruct",
+  "note": "re-run after close-out fixes",
+  "started": "2026-12-19T05:30:27",
+  "test_file": "test_questions.jsonl",
+  "test_sha": "82d8522be8b72279",
+  "prompt_version": "e2.0",
+  "worked_examples": 22,
+  "repair_attempts": 1,
+  "reasoning_effort": "default",
+  "commit": "3571a2d",
+  "python": "3.11.9",
+  "subset": true
+}
