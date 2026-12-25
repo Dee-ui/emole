@@ -1,7 +1,7 @@
 # Emolé requirements: the data pipeline (Step 1), the engine (Step 2), tests and code checks.
 # Exact versions, so every machine (your laptop, CI, Docker later) builds the same thing.
-# Heavier libraries (model clients, Whisper, Kokoro, MLflow, FastAPI) are added in the
-# steps that need them, never before.
+# Heavier libraries (Whisper, Kokoro, MLflow) are added in the steps and files that need
+# them, never before.
 
 # --- Data pipeline ---
 duckdb==1.4.5          # version already proven with the planned read-only settings; 2.0 is a new major release (revisit later)
@@ -18,7 +18,16 @@ python-dotenv==1.2.4   # reads keys from .env (never printed, never committed)
 plotly==6.9.0          # interactive charts (same version the earlier build ran with)
 matplotlib==3.10.9     # chart pictures (PNG)
 
+# --- The website (Step 4) ---
+fastapi==0.168.4       # the web server's routes (latest on PyPI, checked 24 Dec 2026)
+starlette==1.11.2      # fastapi's base; pinned so the session cookie code never changes under us
+uvicorn==0.58.0        # runs the server
+itsdangerous==2.2.0    # signs the session cookie
+bcrypt==5.1.0          # password hashes for team sign-in
+tzdata==2026.6         # time zones for the daily limit's Pacific-time day (Windows has none built in)
+
 # --- Tests and code checks ---
+httpx==0.29.0          # fastapi's TestClient (tests call the website without a browser)
 pytest==9.2.0
 ruff==0.17.4
 pre-commit==4.7.0

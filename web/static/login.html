@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emolé | Sign in</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <img src="/static/img/favicon.svg" alt="" width="44" height="44">
+    <h1>Sign in to Emolé</h1>
+    <p class="sub">Expert on Movement, Output, Life and Energy.</p>
+    <form id="loginForm" autocomplete="on">
+      <label>Username
+        <input id="username" name="username" autocomplete="username" required maxlength="100" autofocus>
+      </label>
+      <label>Password
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+      </label>
+      <div class="login-error" id="error" role="alert"></div>
+      <button type="submit" id="submit">Sign in</button>
+    </form>
+  </main>
+  <script src="/static/js/login.js"></script>
+</body>
+</html>

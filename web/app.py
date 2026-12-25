@@ -1,0 +1,460 @@
+"""app.py: Emolé's website (Step 4). Run it from the project folder:
+
+    python -m web.app            then open http://127.0.0.1:8000
+
+What lives where:
+  web/app.py      the server: pages, sign-in, and the /api/... addresses the page calls
+  web/limits.py   the public demo's daily limits (public mode only)
+  web/auth.py     sign-in and lock-out (team mode, and local mode if EMOLE_LOCAL_LOGIN is on)
+  web/store.py    saved chats (local and team modes; public mode saves nothing)
+  web/static/     the pages, styles and scripts the browser loads
+
+Every question goes through engine.ask(), exactly like the terminal chat and the evaluation,
+so the Step 3 scores measure what a visitor gets.
+
+The three modes (EMOLE_MODE in .env, Context 6.2):
+  local    one person on their own computer; chats saved; sign-in optional
+  team     inside an organisation; sign-in with lock-out and roles; chats saved per user
+  public   the open demo; no sign-in; nothing saved on the server; daily limits
+"""
+import json
+import secrets
+import threading
+from collections import OrderedDict
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated
+from urllib.parse import urlsplit
+
+import plotly
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from starlette.middleware.sessions import SessionMiddleware
+
+from emole import config
+from emole.data import coverage
+from emole.pipeline import catalog, engine, llm, prompts
+from web import auth, store
+from web.limits import Limiter
+
+WEB_DIR = Path(__file__).resolve().parent
+STATIC = WEB_DIR / "static"
+SAMPLES_FILE = STATIC / "samples.json"
+PLOTLY_JS = Path(plotly.__file__).resolve().parent / "package_data" / "plotly.min.js"
+SAMPLE_GROUPS = ("M", "O", "L", "É", "How she behaves")
+SAMPLE_KINDS = ("Ranking", "Trend", "Compare", "Group", "Cross-industry", "Guardrail")
+OPEN_API = ("/api/session", "/api/login", "/api/logout")     # work without a sign-in
+CACHE_KINDS = ("text", "chart", "no_data", "chat", "unknown_name")
+
+# The browser may load files only from this site. Scripts: this site's files only, never
+# inline. Styles: inline style attributes are allowed because the chart library (plotly.js)
+# sets them as it draws (decision E-133); a style cannot run code.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; "
+       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+
+# ---------------------------------------------------------------------------
+# REQUEST BODIES (checked before anything runs)
+# ---------------------------------------------------------------------------
+class AskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=4000)
+    history: list[Annotated[str, Field(max_length=4000)]] = Field(default_factory=list, max_length=10)
+
+
+class ChatAskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=4000)
+
+
+class LoginIn(BaseModel):
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class TitleIn(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+
+
+# ---------------------------------------------------------------------------
+# SMALL HELPERS
+# ---------------------------------------------------------------------------
+def client_ip(request: Request) -> str:
+    """The visitor's address. Empty CLIENT_IP_HEADER = the connection itself. A header is read
+    only when it is named in the settings, because anyone can send any header: only the one
+    your own proxy writes can be trusted (docs/LIMITS.md)."""
+    header = config.CLIENT_IP_HEADER
+    if header:
+        value = request.headers.get(header, "")
+        if header == "x-forwarded-for":
+            parts = [p.strip() for p in value.split(",") if p.strip()]
+            if len(parts) >= config.PROXY_HOPS > 0:
+                return parts[-config.PROXY_HOPS]
+        elif value.strip():
+            return value.strip()
+    return request.client.host if request.client else "?"
+
+
+def load_samples(path: Path = None) -> list:
+    """The one list of sample questions (decision E-129), checked. A broken list stops the
+    server at start-up rather than showing visitors a half-working sidebar."""
+    items = json.loads(Path(path or SAMPLES_FILE).read_text(encoding="utf-8"))
+    if not isinstance(items, list) or not 8 <= len(items) <= 10:
+        raise ValueError("samples.json must hold 8 to 10 questions")
+    for s in items:
+        if set(s) != {"text", "group", "kind", "landing"}:
+            raise ValueError(f"sample {s!r} must have exactly text, group, kind and landing")
+        if not isinstance(s["text"], str) or not 10 <= len(s["text"]) <= 160:
+            raise ValueError(f"sample text must be 10 to 160 characters: {s['text']!r}")
+        if s["group"] not in SAMPLE_GROUPS or s["kind"] not in SAMPLE_KINDS:
+            raise ValueError(f"sample {s['text']!r}: group must be one of {SAMPLE_GROUPS}, "
+                             f"kind one of {SAMPLE_KINDS}")
+        if not isinstance(s["landing"], bool):
+            raise ValueError(f"sample {s['text']!r}: landing must be true or false")
+    if sum(s["landing"] for s in items) != 3:
+        raise ValueError("exactly three samples must have landing: true")
+    for letter in ("M", "O", "L", "É"):
+        if not any(s["group"] == letter for s in items):
+            raise ValueError(f"no sample for {letter}")
+    return items
+
+
+class AnswerMemory:
+    """Answers kept in memory, so the same question on the same data, prompts and models is
+    answered at once (the earlier build's answer cache, decision E-134). Any change to the
+    data, the prompt version or the chain starts afresh. A remembered answer counts against
+    the daily limit exactly as the first one did."""
+
+    def __init__(self, size: int):
+        self.size, self._items, self._lock = size, OrderedDict(), threading.Lock()
+
+    @staticmethod
+    def key(question: str, history: list) -> tuple:
+        try:
+            data_version = config.DB_PATH.stat().st_mtime
+        except OSError:
+            data_version = None
+        chain = tuple(link.name for link in llm.chain())
+        norm = lambda q: " ".join(q.lower().split()).strip(" ?.!")  # noqa: E731
+        return (norm(question), tuple(norm(h) for h in engine.clean_history(history)), data_version,
+                prompts.PROMPT_VERSION, chain)
+
+    def get(self, key):
+        with self._lock:
+            if key in self._items:
+                self._items.move_to_end(key)
+                return self._items[key]
+        return None
+
+    def put(self, key, value) -> None:
+        if not self.size:
+            return
+        with self._lock:
+            self._items[key] = value
+            self._items.move_to_end(key)
+            while len(self._items) > self.size:
+                self._items.popitem(last=False)
+
+
+def shape(out: dict) -> dict:
+    """What the browser gets for one answer: text only, never HTML (the page shows every
+    field with textContent). Notes written by code are kept apart from the sentence."""
+    df, chart, sql = out.get("df"), out.get("chart"), out.get("sql")
+    csv = df.to_csv(index=False) if df is not None and len(df) > 1 else None
+    return {"kind": out.get("kind", "error"), "sentence": out.get("sentence") or out.get("text") or "",
+            "notes": [str(n) for n in out.get("notes") or []], "text": out.get("text") or "",
+            "resolved": out.get("resolved"), "sql": sql if sql and sql != "NO_SQL" else None,
+            "chart": json.loads(chart["figure"]) if chart else None, "csv": csv,
+            "seconds": out.get("seconds")}
+
+
+# ---------------------------------------------------------------------------
+# THE APP
+# ---------------------------------------------------------------------------
+def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
+               announce: bool = True) -> FastAPI:
+    """Build the website for one mode. Tests build one per mode, with a fake clock in the limiter
+    (announce=False keeps the "ready" line out of test output). The engine reads the mode from
+    config.EMOLE_MODE (the provider chain, the "busy" wording), so a real server is always
+    started with mode=None, which uses that same setting."""
+    mode = (mode or config.EMOLE_MODE).strip().lower()
+    if mode not in config.MODES:
+        raise ValueError(f"EMOLE_MODE must be one of {', '.join(config.MODES)}, not {mode!r}")
+    login_needed = mode == "team" or (mode == "local" and config.LOCAL_LOGIN)
+    secret = auth.session_secret()
+    limiter = limiter or Limiter(config.DAILY_LIMIT, config.IP_DAILY_LIMIT, config.SITE_DAILY_CAP,
+                                 config.FLOOD_PER_MINUTE, config.LIMIT_TZ, secret)
+    warm_up = config.WEB_WARM_UP if warm_up is None else warm_up
+    memory = AnswerMemory(config.ANSWER_CACHE_SIZE)
+    samples = load_samples()
+    cover = {"stamp": None, "data": None}
+    if mode != "public":
+        store.init()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        catalog.get_facts()                              # fail early if the database is missing
+        if login_needed:
+            try:
+                auth.load_users()
+            except auth.NoUsers as e:
+                print(f"\nWARNING: {e}\n")
+        if warm_up and config.LLM_WARM_UP:
+            llm.warm_up()
+        if announce:
+            print(f"\nEmolé ({mode} mode) is ready: http://{config.WEB_HOST}:{config.WEB_PORT}\n")
+        yield
+
+    app = FastAPI(title="Emolé", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.state.mode, app.state.limiter = mode, limiter
+
+    # ------------------------------------------------------------------ security, every request
+    @app.middleware("http")
+    async def security(request: Request, call_next):
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            # 1. A change must come from this site's own page.
+            origin = request.headers.get("origin")
+            if origin and urlsplit(origin).netloc != request.headers.get("host", ""):
+                return JSONResponse({"detail": "Cross-site request blocked"}, status_code=403)
+            # 2. A question is a few hundred bytes; refuse anything far bigger before reading it.
+            try:
+                size = int(request.headers.get("content-length") or 0)
+            except ValueError:
+                size = config.MAX_REQUEST_BYTES + 1
+            if size > config.MAX_REQUEST_BYTES:
+                return JSONResponse({"detail": "Request too large"}, status_code=413)
+        # 3. Signed-in modes: every /api address except sign-in needs a session.
+        path = request.url.path
+        if login_needed and path.startswith("/api/") and path not in OPEN_API \
+                and not request.session.get("user"):
+            return JSONResponse({"detail": "Not signed in"}, status_code=401)
+        response = await call_next(request)
+        # 4. Browser safety headers.
+        response.headers["Content-Security-Policy"] = CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        if config.COOKIE_SECURE:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        if path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    # Added after, so it runs first and the check above can read the session.
+    app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie="emole_session",
+                       max_age=config.SESSION_HOURS * 3600, same_site="strict",
+                       https_only=config.COOKIE_SECURE)
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    def user_of(request: Request) -> str:
+        return request.session.get("user") or "local"
+
+    def links() -> dict:
+        return {"demo_video": config.DEMO_VIDEO_URL, "local_setup": config.LOCAL_SETUP_URL}
+
+    def answer(question: str, history: list):
+        """(the answer for the browser, whether a model really answered)."""
+        key = memory.key(question, history)
+        hit = memory.get(key)
+        if hit is not None:
+            if config.SPEED_LOG:
+                print("[speed] 0.0s | answered from memory (the same question was asked before)")
+            return dict(hit["payload"], seconds=0.0), hit["used_model"]
+        try:
+            out = engine.ask(question, history=history, save_chart_files=False)
+        except Exception as e:                            # never show the visitor our internals
+            print(f"[error] {type(e).__name__}: {e}")
+            out = {"kind": "error", "text": "Something went wrong on my side. Please try again.",
+                   "used_model": False}
+        if config.SPEED_LOG and out.get("speed"):
+            print(out["speed"])
+        payload, used = shape(out), bool(out.get("used_model"))
+        if payload["kind"] in CACHE_KINDS:
+            memory.put(key, {"payload": payload, "used_model": used})
+        return payload, used
+
+    def coverage_data() -> dict:
+        try:
+            stamp = config.DB_PATH.stat().st_mtime
+        except OSError:
+            stamp = None
+        if cover["stamp"] != stamp or cover["data"] is None:
+            cover.update(stamp=stamp, data=coverage.summary())
+        return cover["data"]
+
+    def coverage_line() -> str:
+        c = coverage_data()
+        return f"{c['countries']} countries and territories, {c['year_from']} to {c['year_to']}."
+
+    # ------------------------------------------------------------------ pages
+    @app.get("/")
+    def home():
+        return RedirectResponse("/app")                  # the landing page arrives in Step 4, group 2
+
+    @app.get("/app")
+    def chat_page(request: Request):
+        if login_needed and not request.session.get("user"):
+            return RedirectResponse("/login")
+        return FileResponse(STATIC / "index.html")
+
+    @app.get("/login")
+    def login_page(request: Request):
+        if not login_needed or request.session.get("user"):
+            return RedirectResponse("/app")
+        return FileResponse(STATIC / "login.html")
+
+    @app.get("/vendor/plotly.min.js")
+    def plotly_js():
+        """The chart library, served from the installed plotly package (same version as the
+        figures the server builds), so it never comes from another website."""
+        return FileResponse(PLOTLY_JS, media_type="text/javascript",
+                            headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.get("/healthz")
+    def health():
+        return {"ok": True, "mode": mode}
+
+    # ------------------------------------------------------------------ sign-in
+    @app.get("/api/session")
+    def session_status(request: Request):
+        return {"mode": mode, "login_needed": login_needed, "logged_in": bool(request.session.get("user"))}
+
+    @app.post("/api/login")
+    def login(body: LoginIn, request: Request):
+        if not login_needed:
+            raise HTTPException(404, "There is no sign-in in this mode.")
+        address = client_ip(request)
+        wait = auth.locked_for(body.username, address)
+        if wait:
+            raise HTTPException(429, f"Too many wrong tries. Try again in {wait} seconds.")
+        try:
+            user = auth.check_login(body.username, body.password, address)
+        except auth.NoUsers:
+            raise HTTPException(503, "No sign-in has been set up yet. Run scripts/set_password.py on "
+                                     "the server.") from None
+        if not user:
+            raise HTTPException(401, "Wrong username or password.")
+        request.session.clear()
+        request.session.update(user=body.username, name=user["display_name"], role=user["role"])
+        return {"ok": True, "name": user["display_name"], "role": user["role"]}
+
+    @app.post("/api/logout")
+    def logout(request: Request):
+        request.session.clear()
+        return {"ok": True}
+
+    @app.get("/api/me")
+    def me(request: Request):
+        body = {"mode": mode, "login_needed": login_needed, "coverage": coverage_line(), "links": links(),
+                "user": request.session.get("user"), "name": request.session.get("name"),
+                "role": request.session.get("role"), "usage": None}
+        if mode == "public":
+            visitor = request.session.setdefault("visitor", secrets.token_urlsafe(16))
+            body["usage"] = limiter.status(visitor, client_ip(request))
+        return body
+
+    # ------------------------------------------------------------------ data about the data
+    @app.get("/api/samples")
+    def get_samples():
+        return {"samples": samples}
+
+    @app.get("/api/coverage")
+    def get_coverage():
+        return coverage_data()
+
+    # ------------------------------------------------------------------ public: ask
+    @app.post("/api/ask")
+    def ask_public(body: AskIn, request: Request):
+        # A plain 'def': FastAPI runs it in a worker thread, so the site stays responsive.
+        if mode != "public":
+            raise HTTPException(404, "In this mode questions are asked inside a saved chat.")
+        question = " ".join(body.question.split())
+        if not question:
+            raise HTTPException(400, "Please type a question.")
+        visitor = request.session.setdefault("visitor", secrets.token_urlsafe(16))
+        ip = client_ip(request)
+        slot, refusal = limiter.reserve(visitor, ip)          # checked BEFORE any model call
+        if refusal:
+            return JSONResponse(refusal | {"links": links(), "usage": limiter.status(visitor, ip)},
+                                status_code=429)
+        payload, used_model = answer(question, body.history)
+        if not used_model:
+            limiter.release(slot)                             # code-only, busy or failed: free
+        return {"answer": payload, "usage": limiter.status(visitor, ip), "links": links()}
+
+    # ------------------------------------------------------------------ local and team: chats
+    def chats_only():
+        if mode == "public":
+            raise HTTPException(404, "The public demo saves no chats.")
+
+    def chat_or_404(request: Request, chat_id: str) -> dict:
+        chats_only()
+        chat = store.get_chat(user_of(request), chat_id)
+        if not chat:
+            raise HTTPException(404, "Chat not found")
+        return chat
+
+    @app.get("/api/chats")
+    def chats(request: Request):
+        chats_only()
+        return store.list_chats(user_of(request))
+
+    @app.post("/api/chats")
+    def new_chat(request: Request):
+        chats_only()
+        return store.create_chat(user_of(request))
+
+    @app.patch("/api/chats/{chat_id}")
+    def rename(chat_id: str, body: TitleIn, request: Request):
+        chat_or_404(request, chat_id)
+        store.rename_chat(user_of(request), chat_id, body.title)
+        return store.get_chat(user_of(request), chat_id)
+
+    @app.delete("/api/chats/{chat_id}")
+    def delete(chat_id: str, request: Request):
+        chat_or_404(request, chat_id)
+        store.delete_chat(user_of(request), chat_id)
+        return {"ok": True}
+
+    @app.get("/api/chats/{chat_id}/messages")
+    def messages(chat_id: str, request: Request):
+        chat_or_404(request, chat_id)
+        return store.list_messages(chat_id)
+
+    @app.post("/api/chats/{chat_id}/ask")
+    def ask_in_chat(chat_id: str, body: ChatAskIn, request: Request):
+        chat = chat_or_404(request, chat_id)
+        question = " ".join(body.question.split())
+        if not question:
+            raise HTTPException(400, "Please type a question.")
+        history = store.question_history(chat_id)
+        user_msg = store.add_message(chat_id, "user", {"text": question}, kind="question")
+        if chat["title"] == store.NEW_CHAT_TITLE:
+            store.rename_chat(user_of(request), chat_id, store.title_from_question(question))
+        payload, _ = answer(question, history)
+        bot_msg = store.add_message(chat_id, "assistant", payload, resolved=payload["resolved"],
+                                    kind=payload["kind"])
+        return {"user": user_msg, "assistant": bot_msg,
+                "title": store.get_chat(user_of(request), chat_id)["title"]}
+
+    # ------------------------------------------------------------------ team: admins only
+    @app.get("/api/admin/users")
+    def list_users(request: Request):
+        if mode != "team":
+            raise HTTPException(404, "Only team mode has users.")
+        if request.session.get("role") != "admin":
+            raise HTTPException(403, "Only an admin can see the user list.")
+        return [{"username": name, "display_name": u.get("display_name", name), "role": u.get("role", "user")}
+                for name, u in sorted(auth.load_users().items())]
+
+    return app
+
+
+# No app is built on import, so importing this file (tests, the security suite) changes
+# nothing on disk. To run under uvicorn directly: uvicorn web.app:create_app --factory
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(create_app(), host=config.WEB_HOST, port=config.WEB_PORT, log_level="warning")

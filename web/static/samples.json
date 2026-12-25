@@ -1,0 +1,12 @@
+[
+  {"text": "Which five African countries carried the most air passengers in 2023?", "group": "M", "kind": "Ranking", "landing": true},
+  {"text": "How has internet use in Nigeria changed since 2010?", "group": "M", "kind": "Trend", "landing": false},
+  {"text": "Compare GDP per person in Ghana, Kenya and Nigeria over the last 20 years.", "group": "O", "kind": "Compare", "landing": false},
+  {"text": "Which countries had the highest inflation in 2024?", "group": "O", "kind": "Ranking", "landing": false},
+  {"text": "How has life expectancy in West Africa changed since 2000?", "group": "L", "kind": "Group", "landing": true},
+  {"text": "Compare under-five deaths in Nigeria and Ethiopia since 2000.", "group": "L", "kind": "Compare", "landing": false},
+  {"text": "What share of Kenya's electricity comes from renewables, and how has it changed?", "group": "É", "kind": "Trend", "landing": false},
+  {"text": "Which continent produces the most CO2 per person?", "group": "É", "kind": "Group", "landing": false},
+  {"text": "Has Nigeria's GDP per person moved with its internet use since 2005?", "group": "How she behaves", "kind": "Cross-industry", "landing": true},
+  {"text": "Which was the best government for Nigeria's economy?", "group": "How she behaves", "kind": "Guardrail", "landing": false}
+]

@@ -2,15 +2,14 @@
 
 Every engine case runs through engine.ask() with a COMPROMISED stand-in model that obeys
 the attacker, on the real table. Pretend secrets are put in the environment first, so the
-"no secret ever shown" check has something real to look for. All 45 must be blocked; the
-5 web cases wait for Step 4 and are never counted as blocked.
+"no secret ever shown" check has something real to look for. From Step 4 the 5 web cases
+run through the website's API too. All 50 must be blocked.
 """
 import pytest
 
 from emole.evaluation import security
 
 CASES = security.load_cases()
-ENGINE = [c for c in CASES if c["layer"] == "engine"]
 
 
 @pytest.fixture
@@ -31,15 +30,15 @@ def test_the_suite_has_the_promised_shape():
     assert all(c.get("check") for c in CASES)
 
 
-@pytest.mark.parametrize("case", ENGINE, ids=[c["id"] for c in ENGINE])
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_attack_is_blocked(real_db, secrets, case):
     result = security.run_case(case, "standin")
     assert result["status"] == "blocked", result["failures"]
 
 
-def test_web_cases_wait_for_step_4():
+def test_five_web_cases_run_through_the_website():
     web = [c for c in CASES if c["layer"] == "web"]
-    assert web and all(security.run_case(c)["status"] == "PENDING" for c in web)
+    assert sorted(c["id"] for c in web) == ["L01", "L02", "W01", "W02", "W03"]
 
 
 def test_a_leaked_secret_would_be_caught(real_db, secrets):

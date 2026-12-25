@@ -14,7 +14,13 @@ authors = [{ name = "Dauda Agbonoga" }]
 dependencies = []
 
 [tool.setuptools.packages.find]
-where = ["src"]
+# emole lives in src/; the website (Step 4) lives in web/ at the top, as in the plan
+# (Context 10.1). Both are installed, so "import web" works from scripts and tests too.
+where = ["src", "."]
+include = ["emole*", "web*"]
+
+[tool.setuptools.package-data]
+web = ["static/*", "static/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -23,7 +29,7 @@ addopts = "-q"
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-src = ["src", "scripts", "tests"]
+src = ["src", "scripts", "tests", "."]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B"]

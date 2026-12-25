@@ -117,7 +117,9 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
 
     Returns a dict: kind ('text' | 'chart' | 'chat' | 'no_data' | 'unknown_name' | 'unclear' |
     'too_long' | 'busy' | 'error'),
-    text, sql, df, chart, notes, resolved, repaired, fixed_in_code, grounded, provider, seconds."""
+    text, sql, df, chart, notes, resolved, repaired, fixed_in_code, grounded, provider, seconds,
+    sentence (text without the code-written notes, for the website) and used_model (True when a
+    model call succeeded, so the public limiter counts the question; Step 4)."""
     t0 = time.time()
     bookmark = llm.mark()
     original = question
@@ -132,6 +134,10 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
         out["tokens"] = {"prompt": sum(c["prompt_tokens"] for c in calls),
                          "reply": sum(c["reply_tokens"] for c in calls)}
         out["speed"] = llm.summary(calls, out["seconds"])
+        # Step 4 (E-131): did a model really answer? The public limiter counts a question only
+        # when at least one model call succeeded; code-only replies and failures are free.
+        out["used_model"] = any(not c.get("failed") for c in calls) and out["kind"] not in ("busy", "error")
+        out.setdefault("sentence", out["text"])
         if log:
             query_log.write({k: out[k] for k in ("question", "resolved", "kind", "sql", "repaired",
                                                   "fixed_in_code", "checks", "grounded", "provider",
@@ -242,6 +248,7 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
         if out["kind"] == "chart":
             out["chart"] = visualizer.build_chart(question, df, save_files=save_chart_files)
             text += out["chart"]["note"]
+        out["sentence"] = text.strip()                 # the website shows the notes apart (Step 4)
         out["text"] = " ".join([text.strip()] + out["notes"]).strip()
         return finish()
 

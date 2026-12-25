@@ -184,11 +184,13 @@ REASONING_EFFORT = _read_efforts(os.environ.get("EMOLE_REASONING_EFFORT", ""))
 # "provider:model", or by provider when every model we use there has the same limits.
 #   Groq: owner's console 29 Nov 2026, and scripts/check_providers.py on 4 Dec 2026
 #         (gpt-oss-120b, gpt-oss-20b and qwen/qwen3.8-27b all 30 RPM, 1,000 RPD, 8,000 TPM;
-#         200,000 tokens a day).
+#         200,000 tokens a day). scripts/check_providers.py on 24 Dec 2026: the same three
+#         now show 100 requests a day (8,000 tokens a minute unchanged); the tokens-a-day
+#         figure is not sent back, so 200,000 is kept until the console says otherwise.
 #   Gemini Flash-Lite: owner's AI Studio 29 Nov 2026 (Gemini does not send its limits back).
 # Re-check before a long run. A number here only slows a run down; it never lifts a real limit.
 RATE_LIMITS = {
-    "groq": {"rpm": 30, "rpd": 1000, "tpm": 8000, "tpd": 200000},
+    "groq": {"rpm": 30, "rpd": 100, "tpm": 8000, "tpd": 200000},
     "gemini": {"rpm": 15, "rpd": 500, "tpm": 250000},
     "ollama": {},                                  # your own laptop: no limits
 }
@@ -246,3 +248,48 @@ MLFLOW_EXPERIMENT = "emole-text-to-sql"
 CHART_DIR = PROJECT_ROOT / "charts"          # git-ignored
 LABEL_UNIT_MODE = "per_value"                # chart labels: 950, 54.3k, 1.2M ...
 LABEL_DECIMALS = 1
+
+
+# ---------------------------------------------------------------------------
+# WEBSITE (Step 4). Every setting can be changed in .env without touching code.
+# ---------------------------------------------------------------------------
+def _env_int(name: str, default: int) -> int:
+    value = os.environ.get(name, "").strip()
+    return int(value) if value else default
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.environ.get(name, "").strip().lower()
+    return default if not value else value in ("1", "true", "yes", "on")
+
+
+WEB_HOST = os.environ.get("EMOLE_WEB_HOST", "127.0.0.1")   # 127.0.0.1 = only this computer can open it
+WEB_PORT = _env_int("PORT", 8000)                           # Render sets PORT; locally 8000
+SECRETS_DIR = PROJECT_ROOT / "secrets"                      # git-ignored
+APP_DB_PATH = DATA_DIR / "app.sqlite"                       # saved chats, local and team modes (git-ignored)
+USERS_FILE = SECRETS_DIR / "users.json"                     # logins with HASHED passwords (set_password.py)
+SESSION_KEY_FILE = SECRETS_DIR / "session.key"              # used only when SESSION_SECRET is not set
+SESSION_HOURS = 12                                          # how long a sign-in or a visitor id lasts
+COOKIE_SECURE = _env_bool("EMOLE_COOKIE_SECURE", False)     # True when the site is served over https
+LOCAL_LOGIN = _env_bool("EMOLE_LOCAL_LOGIN", False)         # local mode: ask for a sign-in too
+MAX_LOGIN_FAILURES = 5                                      # wrong passwords before a short lock-out
+LOCKOUT_SECONDS = 60
+MAX_REQUEST_BYTES = 64 * 1024                               # a question is a few hundred bytes
+WEB_WARM_UP = True                                          # warm the model when the website starts
+
+# Public limits (Context 6.3, decisions E-124 to E-127; docs/LIMITS.md has the arithmetic).
+DAILY_LIMIT = _env_int("EMOLE_DAILY_LIMIT", 10)            # questions a day for one visitor
+IP_DAILY_LIMIT = _env_int("EMOLE_IP_DAILY_LIMIT", 30)      # looser ceiling for one (hashed) IP
+SITE_DAILY_CAP = _env_int("EMOLE_SITE_DAILY_CAP", 450)     # questions a day for the whole site
+FLOOD_PER_MINUTE = _env_int("EMOLE_FLOOD_PER_MINUTE", 10)  # requests a minute to the ask route
+LIMIT_TZ = os.environ.get("EMOLE_LIMIT_TZ", "America/Los_Angeles")   # when "a day" ends (Gemini's clock)
+# Where the visitor's IP comes from. Empty = the connection itself (right on a laptop).
+# Behind a proxy that you trust, name its header; for X-Forwarded-For, PROXY_HOPS says how
+# many addresses at the END of the list were added by proxies you trust. Step 5 sets the
+# values for Render after checking them on the live service (docs/LIMITS.md).
+CLIENT_IP_HEADER = os.environ.get("EMOLE_CLIENT_IP_HEADER", "").strip().lower()
+PROXY_HOPS = _env_int("EMOLE_PROXY_HOPS", 1)
+
+# Links on the "demo is full today" card. The demo video arrives in Step 6.
+DEMO_VIDEO_URL = os.environ.get("EMOLE_DEMO_VIDEO_URL", "/#demo")
+LOCAL_SETUP_URL = "https://github.com/Dee-ui/emole#run-it"

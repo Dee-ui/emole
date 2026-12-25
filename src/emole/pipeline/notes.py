@@ -34,7 +34,13 @@ CAUSE_WORDS = re.compile(r"\b(caus(e|ed|es|ing)|why|because|led to|lead to|leads
                          r"drove|drive[sn]?|driven|effect of|impact of|result(ed)? in|"
                          r"reasons? (for|why|behind)|affect(s|ed)?|influence[sd]?|thanks to|"
                          r"(make|makes|made|making) [\w' -]{1,40}? (grow|rise|fall|drop|increase|decrease|"
-                         r"longer|shorter|higher|lower|faster|slower|richer|poorer))\b", re.I)
+                         r"longer|shorter|higher|lower|faster|slower|richer|poorer)|"
+                         # Step 4: "has X moved with Y?" asks how two measures relate, so it gets
+                         # the same note (decision E-140)
+                         r"mov(e|ed|es|ing) (together|with|alongside|in step)|"
+                         r"(rise|rose|fall|fell|grew|grow) together|go(es)? (up |down )?together|"
+                         r"hand in hand|linked to|link between|relationship between|related to|"
+                         r"correlat\w*|in step with)\b", re.I)
 MAX_GROUPS_LISTED = 8
 
 

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emolé</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="app-page">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Show the side panel" aria-controls="sidebar" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <a class="brand" href="/"><img src="/static/img/favicon.svg" alt="" width="30" height="30"><b>Emolé</b></a>
+    <span class="tagline">Expert on Movement, Output, Life and Energy</span>
+    <span class="mode-pill" id="modePill"></span>
+    <span class="spacer"></span>
+    <span class="counter hidden" id="counter" aria-live="polite"></span>
+    <span class="who hidden" id="who"></span>
+    <button class="ghost-btn hidden" id="logoutBtn" type="button">Sign out</button>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <button class="new-chat" id="newChatBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Start fresh
+      </button>
+      <p class="side-note hidden" id="publicNote">This chat lives in your browser only. Nothing you ask is kept on the server.</p>
+
+      <div class="side-scroll">
+        <section class="chats hidden" id="chatsBox">
+          <h2 class="side-label">Your chats</h2>
+          <ul class="chat-list" id="chatList"></ul>
+        </section>
+        <section class="samples" aria-labelledby="samplesLabel">
+          <h2 class="side-label" id="samplesLabel">Try asking</h2>
+          <div id="sampleList"></div>
+          <p class="side-note hidden" id="sampleCost">Clicking a question asks it at once and uses one of today's questions.</p>
+        </section>
+      </div>
+
+      <div class="side-foot">
+        <span id="coverage"></span>
+        <span class="side-links">
+          <button type="button" class="link-btn" id="knowsBtn" aria-haspopup="dialog">What she knows</button>
+          <a href="/#credits">Data and credits</a>
+        </span>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <!-- The orb panel. Step 4 group 2 puts the turning Earth here. -->
+      <section class="stage" id="stage">
+        <div class="orb-status" id="orbStatus" aria-live="polite">Ready</div>
+        <div class="orb-hint" id="orbHint"></div>
+      </section>
+
+      <section class="conversation">
+        <div class="messages" id="messages" aria-live="polite"></div>
+
+        <div class="composer-wrap" id="composerWrap">
+          <div class="used-up hidden" id="usedUp" role="status">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span id="usedUpText"></span>
+          </div>
+          <form class="composer" id="composer">
+            <textarea id="input" rows="1" maxlength="1000" placeholder="Ask about a country, a region or a trend..." aria-label="Your question"></textarea>
+            <button type="submit" class="round send" id="sendBtn" aria-label="Send">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+            </button>
+          </form>
+          <div class="hint">Enter to send, Shift+Enter for a new line.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+  <div class="drawer hidden" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drawer-head">
+      <h2 id="drawerTitle">What she knows</h2>
+      <button type="button" class="drawer-close" id="drawerClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </div>
+
+  <script src="/vendor/plotly.min.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
