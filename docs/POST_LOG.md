@@ -470,3 +470,43 @@ writes every LinkedIn and X post from this file, so the content comes from real 
 - **Why it matters:** a sample in front of a tester is a promise. Testing the samples like code keeps the promise true.
 - **Evidence:** `tests/test_samples.py`; `src/emole/pipeline/notes.py` (`CAUSE_WORDS`); decision E-140.
 - **Angles:** LinkedIn: why demo questions need tests too. X: "My demo's own sample question broke the rule it was meant to show. The test caught it first."
+
+### PL-057: Turning a public-domain map into a green-and-gold Earth that turns every 16 seconds
+- **Step:** 4 (group 2)
+- **What happened:** The orb became the Earth seen from space, drawn entirely in code. A script turns Natural Earth's 1:110m country shapes (public domain) into two flat maps: the colours (teal seas, green land, gold deserts, ice) and a picture that holds the clouds, Africa's gold coastline glow and the open sea in its three colour channels. A WebGL shader wraps them round a ball and lights it the same way as the still picture: gold sunlight from the top left, a night side, a sun glint on the seas, a faint gloss, a mint rim. It turns west to east once every 16 seconds, the speed the owner chose after trying 6, 10, 12, 14 and 15 on the design canvas.
+- **Real numbers:** at rest, the live globe matches the still picture to 2 levels in 255 on average (95% of pixels within 6); the glow within 1; maps 2048 by 1024; about 1.7 MB of pictures in all; one setting (`TURN_SECONDS = 16`).
+- **Why it matters:** no photo licences, every colour in the brand palette, and one number to change the speed on every page.
+- **Evidence:** `scripts/make_earth_textures.py`; `web/static/js/orb.js`; the side-by-side still and live screenshots (capture in group 3: `docs/evidence/step4/PL-057_still-vs-live.png`).
+- **Angles:** LinkedIn: building a branded, licence-free 3D Earth from open map data. X: "No photo, no 3D library: a map, a shader and 16 seconds a turn."
+
+### PL-058: The seam where the map's two ends meet
+- **Step:** 4 (group 2)
+- **What happened:** The first live Earth showed a faint dotted line running from pole to pole over the Pacific. It was where the flat map's left and right edges meet: the graphics chip picks how blurred a picture should be from neighbouring pixels, and across that join the neighbours were a whole map apart, so a few pixels took the most blurred, greyest copy. The fix picks the blur from the globe's own shape instead (how squeezed the map is near the edge and the poles), and the dots went.
+- **Real numbers:** 1 line of the shader decides the blur; 0 dots after the fix, at every angle checked.
+- **Why it matters:** a classic texture-mapping trap, found by looking at the picture closely rather than trusting that it compiled.
+- **Evidence:** `web/static/js/orb.js` (the `tex` function and its comment); decision E-151.
+- **Angles:** LinkedIn: a real graphics bug and its one-line cause. X: "My spinning Earth had a dotted seam over the Pacific. The map's two ends were arguing about blur."
+
+### PL-059: "What data do you have?" now gets a real answer
+- **Step:** 4 (group 2)
+- **What happened:** The owner asked his own chatbot what records it held and got a vague sentence from the model. That question has one right answer, which the database already knows, so code now answers it: all 17 measures under Movement, Output, Life and Energy, each with its newest year and how many countries have it, from the same facts as the "What she knows" panel. A message that names a place, a measure or a year ("What data do you have on Kenya?") still goes to the data.
+- **Real numbers:** 17 measures listed; 0 model calls; 0 questions from the visitor's daily 10; 0 of the 77 test questions and 50 attack messages mistaken for it (checked before the change, and kept so by a test).
+- **Why it matters:** users can only ask good questions if they know what is there. Code answers it exactly, instantly and for free.
+- **Evidence:** `src/emole/pipeline/responder.py` (`CATALOG`, `catalog_answer`); `tests/test_engine.py`; decision E-143.
+- **Angles:** LinkedIn: letting users discover a dataset through the chat itself. X: "Asked my chatbot what it knows. It used to waffle. Now code answers: 17 measures, newest years, country counts."
+
+### PL-060: The font that could not hold a Yoruba accent
+- **Step:** 4 (group 2)
+- **What happened:** Her name is inspired by ìmọ́lẹ̀, the Yoruba word for light. In the headline font, Fraunces, the ọ́ lost its acute accent: the letter with a dot below has no precomposed form with an acute, so the accent must be placed by the font, and Fraunces has no mark positioning at all (checked in its font files). Inter places both marks correctly, so the word is set in Inter, even inside a Fraunces headline.
+- **Real numbers:** 3 marks in one word; 0 mark-positioning rules in Fraunces; the Inter files do have them.
+- **Why it matters:** the word her name comes from should be spelled right on her own page.
+- **Evidence:** `web/static/css/landing.css` (`.yoruba`); decision E-145.
+- **Angles:** LinkedIn: typography for African languages on the web. X: "My headline font dropped an accent from a Yoruba word. The fix: one span, another font."
+
+### PL-061: A chatbot for a whole office, on one laptop
+- **Step:** 4 (group 2)
+- **What happened:** Team mode now has a plain guide for running Emolé on one computer in an office and joining it from others: one setting opens it to the network, the start message prints the address to share, a command creates or removes each person's sign-in, and the guide covers the firewall, a fixed address, safety (plain `http` only on a trusted network) and what to check when a page will not load. Tested on the build workspace's network address: sign-in worked and a request from another site was refused.
+- **Real numbers:** 3 settings in `.env`; 1 command per teammate; 0 internet needed; 5 wrong passwords before a one-minute lock-out.
+- **Why it matters:** "it works on my laptop" becomes "it works for my team", with no cloud bill and no data leaving the building.
+- **Evidence:** `docs/TEAM_SETUP.md`; `web/app.py` (`ready_message`); `scripts/set_password.py --remove`; decision E-150.
+- **Angles:** LinkedIn: an AI assistant for a team with no cloud. X: "One laptop, one setting, and the whole office can ask the data questions. Nothing leaves the building."

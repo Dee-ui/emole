@@ -1,0 +1,185 @@
+# Emolé's design: a calm paradise garden, with the Earth as her orb
+
+The look the owner reviewed on a design canvas on 12 December 2026 (five boards: landing
+page, chat page, design note, the "What she knows" drawer, the daily limits), with the
+changes he asked for on 19, 24 and 25 December 2026. This file is the reference for every
+page; the decision numbers (E-...) point to `PROJECT_STATE.md` section 4.
+
+**Built in:** Step 4 group 2 (25 December 2026). Group 3 adds the voices, the "Hear her say
+her name" button and her intro clip.
+
+---
+
+## 1. The feeling
+
+- Calm, fresh air, light through leaves. Paradise without drawing a literal garden.
+- **No stock photos.** Every visual is made in code. The Earth is drawn from public-domain
+  map shapes (Natural Earth), never from a photograph.
+- Readable and accessible: every text colour meets WCAG AA on its background (section 2),
+  everything works with the keyboard, and every page works on a phone.
+
+## 2. Colours, with their contrast
+
+AA needs 4.5:1 for normal text, 3:1 for large text and for lines and shapes. Every ratio
+below was measured on 25 December 2026 with the WCAG formula.
+
+| Name | Hex | Used for | Measured |
+|---|---|---|---|
+| Deep forest | `#0F2A1E` | hero, top bar, Earth panel, trust band, drawer head | light text `#EAF3EC` on it 13.5:1 |
+| Forest | `#1B4332` | main buttons, Start fresh, send, letter circles | white on it 11.1:1; on mint 9.8:1 |
+| Leaf | `#2D6A4F` | icons, step circles, chart second series | white on it 6.4:1 |
+| Soft sage | `#A9C7B2` | quiet text on deep forest, mode pill | on deep forest 8.4:1; on the trust tiles 6.9:1 |
+| Hero text | `#C9DDCE` | paragraphs on deep forest | 10.7:1 |
+| Sunlight gold | `#E3B448` | highlights, the main buttons on dark | on deep forest 7.9:1; deep forest text on gold 7.9:1 |
+| Light gold | `#F3D67E` | the counter at 2 or fewer questions | on deep forest 10.8:1 |
+| Mint surface | `#EAF3EA` | side panel, example rows, credits card | ink on it 14.0:1 |
+| Ground | `#F6F8F2` | page background | |
+| Ink | `#14261C` | main text | on ground 14.8:1 |
+| Moss | `#4A5E52` | secondary text | on ground 6.5:1, mint 6.1:1, note box 6.4:1, white 7.0:1 |
+| Deep gold | `#8A6510` | gold text and big letters on light pages | on ground 5.0:1, white 5.3:1 |
+| Supporting | card border `#DCE8DD`, side border `#D3E3D5`, user bubble `#DDEBDF` (ink on it 12.9:1), note and SQL box `#F3F7EF`, trust tiles `#163A2A`, chart grid `#E4EEE5` | | |
+
+**Chart colours** (in `src/emole/pipeline/visualizer.py`): first series `#B07D12` (3.6:1 on
+white), second `#2D6A4F`, then `#6E9C7F`, `#8A6510`, `#1B4332`, `#4A5E52` and four more, every
+one at least 3:1 on white. The design note named soft sage as the third colour, but sage has
+only 1.8:1 on white, too pale for a line or a bar, so a darker sage takes its place
+(decision E-147; a test checks every chart colour). Titles in ink, labels in moss, Inter.
+
+## 3. Type
+
+All three fonts are free under the SIL Open Font Licence 1.1 and are **served by the site
+itself** from `web/static/fonts/` (decision E-121): visitors' browsers never call Google,
+and the site's security policy allows fonts from this site only.
+
+| Font | Used for | Files |
+|---|---|---|
+| **Fraunces** (soft serif) | headlines, the big letters, the brand | variable, weights 400 to 600 used, with optical sizes |
+| **Inter** (sans-serif) | everything you read, 15 to 18 px | variable |
+| **JetBrains Mono** | only "Show the SQL Emolé ran" | regular |
+
+- `python scripts/download_fonts.py` fetches the exact Fontsource packages from the npm
+  registry, checks each file against a pinned SHA-256 fingerprint, and writes nothing if
+  any check fails. The fonts and their licence texts are committed; a test checks them.
+- Each font comes in three character sets (basic Latin, extended Latin, and the set that
+  holds the dotted vowels and tone marks). The browser fetches a set only when a page uses it.
+- **The Yoruba word ìmọ́lẹ̀ is set in Inter**, even inside a Fraunces headline. Fraunces has
+  no way to place an accent above a dotted letter (it has no mark positioning at all;
+  checked in the font files on 25 December 2026), so ọ́ lost its accent. Inter places both
+  marks correctly (decision E-145).
+
+## 4. Motion
+
+- Soft spots of light drift very slowly behind the hero and the Earth panel (29 to 41
+  seconds a loop). Faint star dust sits behind the Earth (space, not a garden).
+- Nothing flashes, bounces or slides in fast. The drawer slides in over a quarter second.
+- **Reduced motion on** (the visitor's system setting): the light stands still, the Earth
+  rests on the Africa view, and the orb shows its states by a steady glow in their colour.
+
+## 5. The orb: the Earth seen from space (decisions E-114 to E-118)
+
+**What it is.** A real Earth globe recoloured to the garden palette: deep teal seas
+(`#041D22` to `#0A3A40`, lighter `#1C6E68` near coasts), land greens (`#235C31` to
+`#5C9B50`, sage highlights `#A6C47F`), desert belts in soft gold (`#C7A45A`), polar ice
+`#DCEBDF`, sea ice `#CFE2D6`, clouds `#F3F9F1`. Land shapes: Natural Earth 1:110m countries
+(public domain).
+
+**Light.** Gold sunlight from the top left, fixed while the Earth turns (direction
+`(-0.62, 0.48, 0.62)`); a soft day-night edge into dark forest `#06170F`; a sun glint on the
+seas (`(n·h)^70`, `#FFE9B0`); a thin mint rim (`#BFF0CF`, `(1 - z)^3.2`); outside the disc an
+atmosphere glow from mint `#7FD6A0` to gold `#F2D27A` on the sun side. The soft sun flare
+(a gold-white glow and two faint rays) is a page element over the globe, as on the boards,
+so it sits on the still picture too.
+
+**Gloss** ("a tint more", decision E-117): `(n·h)^22 × 0.16 + (n·h)^240 × 0.55`, colour
+`#FFF6DC`, on the day side only.
+
+**Africa stands out a little** (E-116): land a touch richer, a thin gold coastline glow
+(`#F4D27C`) that stays at 35% on the night side, and up to 55% fewer clouds over it.
+
+**Resting view** (E-115): camera tilted 9° north, centred on 14°E, so Africa and Nigeria
+face the viewer. Every still Earth shows this view: the logo, the mark beside each answer,
+reduced motion, the no-WebGL fallback, and the moment before the live orb loads.
+
+**Spin** (E-118): west to east (the continents move left to right, as the real Earth
+turns), **one full turn every 16 seconds**, continuously, the same on every page, together
+with the breathing. The period is one setting: `TURN_SECONDS` at the top of
+`web/static/js/orb.js` (a test checks it is 16 and set nowhere else).
+
+**States** (the earlier build's behaviour, restyled):
+
+| State | What the orb does |
+|---|---|
+| idle | slow breathing (3.9 to 4.9 s a breath); keeps turning |
+| listening | sage ripples follow the live microphone level (group 3 feeds the level) |
+| thinking | a gold arc races round the rim, while an answer is on its way |
+| speaking | pulses with her voice, with gold rings spreading out (group 3) |
+| touch | a gold ripple spreads from where it was touched |
+
+**How it is built.**
+- `scripts/make_earth_textures.py` (tools-only libraries in `requirements-tools.txt`) makes
+  two flat maps, 2048 × 1024: `earth_albedo.png` (colours) and `earth_masks.png` (red =
+  clouds, green = Africa's glow, blue = open sea). The bundle's version wrote clouds and the
+  glow as two grey pictures and kept the sea mask to itself; the live orb needs the sea mask
+  for the glint, so all three travel in one picture (decision E-142). It also makes the
+  stills `earth_still.webp` (1200), `earth_still_512.webp` and `earth_mark_96.png`.
+- `web/static/js/orb.js` draws a lit, textured sphere in a WebGL shader with the same
+  formulas as the still picture, so at spin zero the live globe matches `earth_still.webp`
+  (checked on 25 December 2026 in Chrome: on the globe the colours differ by 2 levels out of
+  255 on average, 95% of pixels within 6; the glow around it within 1).
+- The shader picks the right blur level of the maps from the globe's own shape, so the
+  coastlines do not shimmer at the edge, and there is no seam where the map's two ends meet
+  (the usual way, from neighbouring pixels, drew a thin dotted seam; seen and fixed on
+  25 December 2026).
+- No WebGL: the still picture stays and a 2D canvas draws the state rings round it.
+  A slow computer: fewer pixels are drawn. A hidden tab: nothing is drawn.
+
+## 6. The pages
+
+**Landing page** (`/`): the hero on deep forest (nav, "Public data, exact answers", the
+introduction line with Movement, Output, Life and Energy in gold, "Say it ee-maw-leh", the
+deterministic idea, "Ask your first question" and "Watch the demo", the daily limit), the
+turning Earth with two glass cards; the letters E (Expert on, dark), M, O, L, É in the order
+of her name (E-119); Try asking (the three `landing` samples, each opening the chat and
+asking it); How she answers; One build, three ways to run her; Built to be tested (the
+attack count and the accuracy come from the evidence files, never typed in, E-122); About
+her name with the credits card; the footer. Until Step 6 sets the video's address,
+"Watch the demo" leads to a short line saying it is on its way.
+
+**Chat page** (`/app`): as on the board. Group 2 adds, at the owner's request on
+25 December 2026 (decision E-144):
+- **Try asking folds away.** The whole list folds under its heading, and each letter group
+  (Movement, Output, Life, Energy, How she behaves) opens on its own, showing how many
+  questions it holds. Groups start folded. The browser remembers what was open.
+- **Resizable panels.** Drag the edge of the side panel (220 to 440 px) or of the Earth
+  panel; the conversation always keeps at least 420 px. The edges also move with the arrow
+  keys when focused; Home or a double-click puts them back.
+- **Hide the Earth.** A small button on the Earth panel hides it; "Show the Earth" brings it
+  back. Remembered in this browser only (localStorage), never on the server.
+- **A welcome** when a chat is empty: three questions to start with, and a pointer to
+  "What data do you have?" and the drawer.
+- **The reset time in the visitor's own clock**: "They come back in 25 m, at 9:00 AM your
+  time." The day still follows Pacific time, when the free model quotas reset (E-127).
+- Phones: the side panel slides in (a tap outside or Esc closes it) and the Earth panel
+  becomes a short band above the chat.
+
+**Login page** (`/login`, team mode): not on the canvas. The earlier build's split layout
+in the garden style: the resting Earth and the tagline on deep forest, the sign-in card on
+the ground colour, and a "How to join" link to `docs/TEAM_SETUP.md`. For the owner's
+approval (open question Q-26).
+
+**Credits page** (`/credits`): every measure's producer, source, download day and licence,
+read from `data/sources.yaml` (so it always matches the data); regions; the Earth; the
+fonts with their licence texts; the models and what happens to questions; the software;
+her name.
+
+**The "What she knows" drawer** and **the daily limit states** (counter in sage, light gold
+at 2 or fewer, the countdown at 0; the used-up box in the composer's place; the "demo is
+full today" card) follow boards G.6 and G.7.
+
+## 7. Decisions behind this file
+
+E-114 to E-123 (the bundle's DR-01 to DR-10, confirmed by the owner on 24 December 2026),
+and from Step 4 group 2: E-142 (one masks map), E-143 ("What data do you have?" answered
+by code), E-144 (folding samples, resizable and hideable panels, the reset clock), E-145
+(the Yoruba word in Inter), E-146 (the local-mode installer goes in group 3), E-147 (a
+darker sage for charts).

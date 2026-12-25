@@ -1,6 +1,6 @@
 # PROJECT_STATE.md
 
-**Last updated:** 24 December 2026, Step 4 group 1 of 3 delivered (guide `docs/steps/step4_group1.md`). Step 3 is finished: the owner's re-runs passed 8 of 8 on Gemini 3.5, Gemini 3.1 and Ollama, Groq blocked all 45 engine attacks across two runs, Ollama's C03 now passes, and the close-out was merged as PR #6 and tagged `v0.3.1-step3`. Step 4 is built in three groups (E-130). Group 1 is the website's working core: the FastAPI server on `engine.ask()`, the three modes, team sign-in with roles, saved chats, the public daily limits with a live counter (10 a visitor, 30 a connection, 450 for the site, 10 a minute), the sample list and the "What she knows" data, and the 5 web attack cases, so the suite now blocks **50 of 50**. 380 offline tests pass. Next: group 2 (the look, the pages and the Earth orb, turning once every 16 seconds).
+**Last updated:** 25 December 2026, Step 4 group 2 of 3 delivered (guide `docs/steps/step4_group2.md`). The owner ran group 1 on his laptop in all three modes and pushed it. Group 2 brings the approved look: the landing page, the chat page, the sign-in and credits pages, self-hosted fonts, the charts in the garden palette, and the live Earth orb, drawn in code from Natural Earth shapes and turning once every **16 seconds**. It also adds what the owner asked for on 25 Dec: "What data do you have?" answered by code with every measure (E-143); sample questions that fold away by group, resizable and hideable panels, and the reset time in the visitor's own clock (E-144); a guide for running Emolé on an office network and joining a team (`docs/TEAM_SETUP.md`, E-150); a chat now keeps a question only together with its answer (E-148). The local-mode installer is planned for group 3 (E-146). 403 offline tests pass; the suite still blocks **50 of 50**. Next: group 3 (her voice and name, samples approved, checklist, merge, tag `v0.4.0-step4`).
 **Project:** Emolé ("Immy"), an expert on Movement, Output, Life and Energy
 **Repository:** https://github.com/Dee-ui/emole (public)
 **Local path:** `C:\Users\Dauda Agbonoga\Documents\Projects\Project Emole`
@@ -82,6 +82,17 @@ a script tag comes back as plain data and is shown as text, 500 questions in a m
 exactly 10 through, and a full site says "The demo is full today". **50 of 50 attacks
 blocked.** The pages work but are plain; group 2 brings the approved look and the Earth.
 
+**Step 4 group 2 headline:** Emolé looks like the boards the owner approved. A landing page
+(the letters E M O L É, three questions to try, the three ways to run her, and a "Built to
+be tested" band whose figures, 50 of 50 attacks and 75 of 77 test questions, are read from
+the evidence files), the chat page with the live Earth, a sign-in page and a credits page
+built from `data/sources.yaml`. The Earth is a WebGL shader over two maps made by a script
+from public-domain land shapes; at rest it matches the still picture to 2 levels in 255,
+and it turns west to east once every 16 seconds on every page. Asked "What data do you
+have?", she now lists all 17 measures with their newest year and country count, by code,
+free of quota. Fonts are served by the site itself, from a download script that checks
+every file's fingerprint.
+
 ---
 
 ## 2. Why this data
@@ -100,9 +111,9 @@ numbers side by side and never claims that one caused another.
 | Step | Content | Status |
 |---|---|---|
 | 1 | Foundations and data: repo, sources, build, coverage, data dictionary, tests | **Complete.** `v0.1.0-step1` and close-out `v0.1.1-step1` merged and tagged |
-| 2 | Port the engine: SQL pipeline, checks, provider chain (Ollama, Groq, Gemini) | **Complete.** `v0.2.0-step2` merged and tagged; close-out (`step2_closeout.md`) delivered, to be tagged `v0.2.1-step2` |
+| 2 | Port the engine: SQL pipeline, checks, provider chain (Ollama, Groq, Gemini) | **Complete.** `v0.2.0-step2` and the close-out `v0.2.1-step2` merged and tagged |
 | 3 | Evaluation and safety: test set, providers compared, injection suite, threat model, CI | **Complete.** PR #5 and the close-out PR #6; tags `v0.3.0-step3` and `v0.3.1-step3` (24 Dec 2026) |
-| 4 | Website, voice and orb: three modes, garden look, pronunciation | **In progress, in three groups (E-130).** Group 1 (server, modes, limits, security, samples and coverage data, a working plain page): delivered 24 Dec (`step4_group1.md`). Group 2: the look, the pages and the Earth orb. Group 3: voice and her name, the samples tried live and approved, the browser checklist, merge, tag `v0.4.0-step4` |
+| 4 | Website, voice and orb: three modes, garden look, pronunciation | **In progress, in three groups (E-130).** Group 1 (server, modes, limits, security, samples and coverage data, a working plain page): delivered 24 Dec (`step4_group1.md`), run by the owner in all three modes and pushed on 25 Dec. Group 2 (the look, the pages, the Earth orb, and the owner's 25 Dec requests): delivered 25 Dec (`step4_group2.md`). Group 3: voice and her name, the local-mode installer, the samples tried live and approved, the browser checklist, merge, tag `v0.4.0-step4` |
 | 5 | Packaging and deployment: Docker, Render, README, `v1.0.0` | Not started |
 | 6 | Demo video, 12-month content plan, launch, earning | Not started |
 
@@ -298,6 +309,27 @@ turn to 16 seconds.
 | E-138 | **Groq's request limit dropped to 100 a day** (check on 24 Dec). `RATE_LIMITS` updated for the evaluation's pacer; the public arithmetic is unchanged because Groq's tokens a day (200,000, about 35 questions) were already the tighter limit | Free tiers change; the pacer must not plan with an old number |
 | E-139 | **The sample list is a draft until the owner approves it in group 3.** Ten questions, checked against the data here; the opinion sample is worded so code answers it ("Which was the best government for Nigeria's economy?"), free and instant | The bundle's candidate opinion question would have reached a model; a code answer is the behaviour to show |
 | E-140 | **"Has X moved with Y?" gets the cause note**: the cause words now include moved with, move together, linked to, related to, correlated and similar | The sample test found that this cross-industry sample got no "cannot show that one caused the other" note. Checked first: none of the 77 test questions or the smoke questions newly matches |
+
+### Step 4 group 2: the look, the pages and the Earth (25 December 2026)
+
+The owner's requests of 25 Dec are E-143, E-144, E-146 and E-150; the rest are my
+decisions while building the approved design.
+
+| ID | Decision | Reason |
+|---|---|---|
+| E-141 | **Fonts come from a download script** (`scripts/download_fonts.py`): the Fontsource packages of Fraunces, Inter and JetBrains Mono on the npm registry, exact versions, every file checked against a pinned SHA-256 fingerprint, nothing written unless all pass. The owner runs it once and commits `web/static/fonts/` (about 330 KB with the three OFL licence texts). A test checks every file | Font files are binary, so they cannot be pasted into a guide, and E-55 rules out zip files. A checked download gives the owner the exact files I tested, and the live site then serves them itself (E-121) |
+| E-142 | **The Earth's masks travel in one picture**, `earth_masks.png` (red = clouds, green = Africa's glow, blue = open sea), instead of the bundle's two grey pictures | The bundle's script kept the sea mask to itself, but the live orb needs it for the sun glint. One download instead of three, and the live globe matches the still exactly (measured: 2 levels in 255 on average) |
+| E-143 | **"What data do you have?" is answered by code** with the 17 measures, grouped M, O, L, É, each with its newest year and country count, from the same column facts as the "What she knows" drawer. Only when the message names no place, measure or year ("What data do you have on Kenya?" stays a data question). No model call, so it costs no question | The owner asked on 25 Dec; the model had answered with a vague sentence. Checked first: none of the 77 test questions or 50 attack messages matches (a test keeps it so) |
+| E-144 | **The chat page, at the owner's request (25 Dec):** "Try asking" folds away as a whole and by letter group (groups start folded, each shows its count); the side panel and the Earth panel resize by dragging their edge or with the arrow keys (the conversation keeps 420 px); the Earth panel can be hidden; an empty chat shows a welcome with three questions; the used-up line gives the reset time in the visitor's own clock as well as the countdown. Sizes and folds are remembered in the browser only (localStorage), never on the server | "Try asking is too busy"; "use discretion". The countdown was real (to midnight Pacific, 9:00 in Lagos), but nothing said so, so it looked like a filler |
+| E-145 | **The Yoruba word ìmọ́lẹ̀ is set in Inter**, even inside a Fraunces headline | Fraunces has no mark positioning at all (checked in the full font from Google Fonts, 25 Dec), so the acute over ọ was lost. Inter places both marks correctly |
+| E-146 | **The local-mode installer is part of group 3**, together with the Whisper and Kokoro download script: a one-double-click setup for Windows (create the environment, install, build the data, pull the model, download the voice models, make a desktop shortcut) and a start file. A full `.exe` installer is weighed after `v1.0.0` (Q-27) | The owner asked for an installer for non-technical users "within our group plans". Group 3 already downloads the voice models, which is the heaviest part of a setup, so one script can do both |
+| E-147 | **Charts use the garden palette, in the engine** (`visualizer.py`): first series `#B07D12`, second `#2D6A4F`, then a darker sage `#6E9C7F` and deep gold, every colour at least 3:1 on white (a test checks); Inter; the key under the title; every second or third year label, upright | One place, so the website, the PNG download and the terminal's picture agree. The design note's soft sage has only 1.8:1 on white, too pale for a line |
+| E-148 | **A chat saves a question only together with its answer.** Old chats with a lone question show "No answer was saved for this question" | The owner's 25 Dec screenshot showed a saved question with no answer, most likely from the server stopping while the local model was still answering. Now neither is kept in that case (tested) |
+| E-149 | **The landing page's figures come from the evidence** (`/api/site`): the attack count from the suite's cases, the accuracy from the lead model's recorded Step 3 run (75 of 77), the daily limit from the limiter. The credits page reads `data/sources.yaml` (`/api/credits`). Both routes and both pages open without a sign-in in team mode: public facts only | E-122: no typed-in figure. The owner agreed the band's numbers on 24 Dec |
+| E-150 | **A team on an office network:** `EMOLE_WEB_HOST=0.0.0.0`, and the start message prints the address teammates open; `set_password.py --remove` takes a sign-in away (never the last admin); `docs/TEAM_SETUP.md` covers setup, the firewall, joining, safety (plain `http` on a trusted network only) and troubleshooting, linked from the README in one line and from the sign-in page | The owner asked for joining and network instructions without cluttering the README |
+| E-151 | **The orb shader picks the maps' blur level from the globe's own shape** (the WebGL texture-detail extension), and draws without blur levels where that extension is missing. The sun flare is a page element over the globe, as on the boards | The usual way, from neighbouring pixels, drew a dotted seam where the map's ends meet (seen in testing). A page element puts the flare on the still picture too |
+| E-152 | **Copy and controls that need her voice wait for group 3** ("Type or speak", "Hear her say her name", "Speak answers", "Listen", the microphone), so each group's pages only promise what works | A button that does nothing looks broken in front of a tester |
+| E-153 | **"Watch the demo" leads to a short note until Step 6** sets `EMOLE_DEMO_VIDEO_URL`; then it links to the video | No dead link on the landing page |
 
 ---
 
@@ -634,6 +666,49 @@ runs, which worked on the laptop).
 real phone (a 390 px window only); team mode in a browser (the API tests cover sign-in,
 lock-out, roles and chats); the Render proxy header (Step 5).
 
+### 5.16 The owner's group 1 checks (Windows laptop, 25 December 2026)
+
+- Applied group 1, ran it in local, public (limit 3) and team modes, pushed the branch
+  ("Group 1 is done"). Screenshots of local and team modes.
+- The `<script>` question was shown as plain text and answered (local mode).
+- He asked how the reset time is worked out (he saw about 25 to 52 minutes): it is the real
+  time to midnight Pacific, which is 9:00 in Lagos, and he tested at about 8:30 (E-144).
+- A team chat showed a question with no answer above a later one (E-148).
+
+### 5.17 Step 4 group 2 verified in the build workspace (Linux, 25 December 2026)
+
+- **Tests:** 403 passed (350 before the database is built, the order CI runs them); `ruff`
+  clean; secrets scan clean; `run_security.py --standin` **50 of 50 blocked**, including
+  every new page in the page check. On a fresh clone with
+  every file rebuilt from the guide, on Python 3.11.18, with `pip install -r
+  requirements.txt` from scratch, the fonts fetched by `download_fonts.py` and the Earth made
+  by `make_earth_textures.py` from Natural Earth 1:110m shapes.
+- **The Earth:** the still picture matched the board's Earth; in Chrome the live shader at
+  rest matched it (globe within 2 levels in 255 on average, 95% of pixels within 6; glow
+  within 1); one turn took 16 s (measured spin 0.39 to 0.40 radians a second, against 0.3927);
+  the thinking arc and speaking rings drew; reduced motion rested on Africa; with WebGL
+  switched off the still picture stayed and nothing failed.
+- **In Chrome** (Playwright, the real server, a scripted stand-in model): the landing page
+  matched the board, with the band reading 50 of 50 and 75 of 77; "Ask this" opened the chat
+  and asked the sample; "What data do you have?" listed 17 measures and used no question;
+  a three-country chart drew in the palette; the groups folded; the drawer closed with Esc
+  and gave the focus back; the side panel and Earth panel resized by dragging and were
+  remembered after a reload; the Earth panel hid and came back; at 0 the line read "They
+  come back in 23 h 37 m, at 8:00 AM your time" (the workspace clock is UTC); the "demo is
+  full" card; the team sign-in page and a team chat; a 390 px phone view of the landing and
+  chat pages and the sliding side panel. Team mode answered on the workspace's network
+  address (`EMOLE_WEB_HOST=0.0.0.0`), and a cross-site request was refused there.
+- **Found and fixed while testing:** a dotted seam on the turning globe (E-151); the
+  Yoruba word losing its accent in Fraunces (E-145); the chart key colliding with the year
+  labels (E-147); and, from group 1, the first question of a new saved chat disappearing
+  from the screen until a reload (correction 18).
+
+**Not tested in the workspace:** a real model through the website; Windows, Edge, Safari
+and a real phone; a real GPU (the workspace draws WebGL in software, so frame times there
+mean nothing); the owner's own Natural Earth download (the workspace cannot reach
+naturalearthdata's server, so the test pictures were made from the same 1:110m countries
+as packed in an open-source library; the owner's pictures may differ by a few pixels).
+
 ---
 
 ## 6. Repository structure
@@ -645,6 +720,7 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 ├── .gitattributes, .gitignore, .pre-commit-config.yaml, LICENSE, README.md, pyproject.toml
 ├── requirements.txt                pinned versions, plus "-e ."
 ├── requirements-eval.txt           requirements.txt + MLflow, for evaluation runs on the laptop only
+├── requirements-tools.txt          Pillow, OpenCV, pyshp: only to rebuild the Earth pictures (Step 4)
 ├── data/
 │   ├── sources.yaml                the 17 columns: source, unit, rule, licence, years, scale
 │   ├── reference/                  un_m49.csv, manual_regions.csv, blocs.yaml
@@ -652,7 +728,9 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── processed/                  committed snapshot (BUILD_VERSION 2 after the owner's rebuild)
 │   └── emole.duckdb                the database, with the pop_avg and gdp_avg macros (git-ignored)
 ├── docs/
-│   ├── PROJECT_STATE.md, POST_LOG.md (PL-001 to PL-056), DATA.md, coverage_report.md
+│   ├── PROJECT_STATE.md, POST_LOG.md (PL-001 to PL-061), DATA.md, coverage_report.md
+│   ├── DESIGN.md                   the look: palette and contrast, type, motion, the Earth, the pages (Step 4)
+│   ├── TEAM_SETUP.md               running Emolé for a team on an office network, and joining (Step 4)
 │   ├── EVALUATION.md               method, the rule, results, every failure, the close-out
 │   ├── LIMITS.md                   the public limits: free quotas, arithmetic, settings (Step 4)
 │   ├── THREAT_MODEL.md             what is protected, who might attack, which layer stops what
@@ -661,7 +739,7 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   │                               step3/ with eval/ and security/ runs, Groq's terminal
 │   │                               output and the PL-044 and PL-045 screenshots)
 │   └── steps/                      step1.md, step1_closeout.md, step2.md, step2_closeout.md,
-│                                   step3.md, step3_closeout.md, step4_group1.md
+│                                   step3.md, step3_closeout.md, step4_group1.md, step4_group2.md
 ├── scripts/
 │   ├── build_data.py, coverage_report.py, check_no_secrets.py, make_m49_reference.py   (Step 1)
 │   ├── chat.py                     talk to Emolé in the terminal
@@ -675,7 +753,9 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── eval_report.py              fill EVALUATION.md, apply the chain rule, copy the evidence
 │   ├── replay_eval.py              score saved runs again with today's code, no model calls (E-111)
 │   ├── run_security.py             the injection suite: --standin, or --provider (carries on, --ids)
-│   └── set_password.py             create a sign-in, or change its password or role (Step 4, E-135)
+│   ├── set_password.py             create, change or (--remove) take away a sign-in (Step 4, E-135, E-150)
+│   ├── download_fonts.py           the three fonts, fingerprint-checked, into web/static/fonts (E-141)
+│   └── make_earth_textures.py      the Earth maps and stills from Natural Earth shapes (tools only, E-142)
 ├── src/emole/
 │   ├── config.py                   paths and settings (Step 2 section: modes, providers, speed)
 │   ├── groupmath.py                group rules in Python and SQL, plus the database macros
@@ -713,14 +793,17 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── auth.py                     bcrypt sign-in, lock-out, roles, the cookie key
 │   ├── store.py                    saved chats in data/app.sqlite (local and team modes)
 │   └── static/
-│       ├── index.html, login.html  the chat page and the sign-in page
+│       ├── landing.html, index.html, login.html, credits.html   the four pages (/, /app, /login, /credits)
 │       ├── samples.json            the one list of sample questions (E-129, draft until approved)
-│       ├── css/app.css             plain working styles (group 2 brings the design)
-│       ├── js/app.js, js/login.js  the page's behaviour; text shown with textContent only
-│       └── img/favicon.svg         a temporary mark (group 2 brings the Earth)
-└── tests/                          380 offline tests + fixtures (conftest has the stand-in model)
+│       ├── css/                    fonts.css, base.css (shared), landing.css, app.css, login.css
+│       ├── js/                     orb.js (the Earth), app.js (chat), landing.js, login.js, credits.js;
+│       │                           text shown with textContent only
+│       ├── fonts/                  Fraunces, Inter, JetBrains Mono (.woff2) and their OFL licences
+│       └── img/earth/              earth_albedo.png, earth_masks.png, the stills and the mark
+└── tests/                          403 offline tests + fixtures (conftest has the stand-in model)
     ├── eval/test_questions.jsonl   the 77 test questions with gold SQL
     ├── test_web.py, test_limits.py, test_samples.py   the website (Step 4)
+    ├── test_assets.py              fonts, Earth pictures, the 16 s setting, chart colours (Step 4)
     └── security/                   the 50 attack cases and their CI test
 ```
 
@@ -765,6 +848,10 @@ downloaded into `web/static/vendor/`.
 | bcrypt | 5.1.0 | Team passwords; refuses passwords over 72 bytes (`set_password.py` checks first) |
 | tzdata | 2026.6 | Windows has no time-zone database; `zoneinfo` needs this for the Pacific-time day |
 | httpx | 0.29.0 | Tests only: fastapi's `TestClient` |
+| opencv-python-headless | 5.1.0.95 | Tools only (`requirements-tools.txt`): blurs and map warps for the Earth pictures; works with the pinned numpy |
+| Pillow | 13.0.0 | Tools only: PNG and WebP pictures (also installed by matplotlib, so the tests can read the pictures' sizes) |
+| pyshp | 3.2.0 | Tools only: reads Natural Earth's shapefile |
+| Fontsource packages | Fraunces 5.3.2, Inter 5.3.1, JetBrains Mono 5.3.1 | Not Python: fetched from the npm registry by `download_fonts.py`, fingerprints pinned |
 
 ### 7.2 Data and provider gotchas
 
@@ -785,6 +872,9 @@ downloaded into `web/static/vendor/`.
 - **(Close-out) A column's latest year can have values for only some countries** (health spending: 2024; Morocco's last value: 2023). "Latest" for a named country means its own latest year with a value (E-108).
 - **(Step 4) Groq's free request limit fell from 1,000 to 100 a day** (check on 24 Dec). The tokens-a-day limit is not sent back by the API; read it in the console (Q-25).
 - **(Step 4) Behind a proxy, the visitor's address is only as good as the header you trust:** Render reportedly appends to X-Forwarded-For without clearing what the visitor sent (E-136, Q-22).
+- **(Step 4 group 2) Fraunces cannot stack accents:** it has no mark positioning, so ọ́ (ọ plus a combining acute) lost its acute. The Yoruba word is set in Inter (E-145).
+- **(Step 4 group 2) A map that wraps round a globe draws a seam** when the shader lets the chip choose the blur level from neighbouring pixels (the map's two ends meet there). The shader now chooses it from the globe's shape (E-151).
+- **(Step 4 group 2) The test server wraps an escaping error** in a `BaseExceptionGroup` (anyio): the test that stops the server mid-answer accepts either.
 - **(Step 2) Country names that hide inside others:** Niger in Nigeria, Guinea in Guinea-Bissau, Sudan in South Sudan, Dominica in Dominican Republic: longest names are matched first, adjectives shortest ending first (PL-022).
 
 ---
@@ -803,6 +893,8 @@ downloaded into `web/static/vendor/`.
 - A defence is only counted when it holds against a compromised stand-in model (E-100).
 - The website shows every piece of text from a visitor, a model or the data with `textContent`, never as HTML; the suite reads the page scripts to keep it so (E-137).
 - The public counter is always the server's number; the browser never counts (E-127).
+- Pages load nothing from another website: fonts and the chart library are served by the site itself (a test checks every page).
+- Every figure on a page comes from the data, the settings or the evidence files, never typed in (E-122, E-149).
 - The test file never changes after real runs have been made on it: a change makes every earlier run incomparable (the runner keys runs by the file's hash). A wrong test is recorded openly instead and fixed before the next full round.
 - A code change is first checked against every saved answer with `scripts/replay_eval.py` (free, seconds), then confirmed with a live re-run of only the tests the replay points to (E-111).
 - Secrets never appear in a source file, notebook, terminal command, test name, log, screenshot or chat; code says only "key set" or "KEY MISSING". The secrets test scans what Git could commit, so the real keys in `.env` are (rightly) not its business (E-90).
@@ -843,6 +935,7 @@ downloaded into `web/static/vendor/`.
 | 15 | 3 | My Step 2 latest-year instant fix moved one country's "latest" query to the column's latest year, even when that country has no value there. It turned the local model's probably right query for Morocco (2023) into an empty one (2024) (LY04). Fixed: each country's own latest year (E-108, PL-047) |
 | 16 | 3 | My Step 3 security runner kept nothing when a daily limit stopped it, so on Groq it restarted from the first attack every day and could never finish. Fixed: it saves and carries on (E-109, PL-049) |
 | 17 | 3 | The Step 3 guide (step 9) said that on Groq "the pacer will stop it politely if the day runs out", which read as if the same command would carry on, as the evaluation does. It did not (16), and the suite alone needs more than one Groq day (5.12) |
+| 18 | 4 | My group 1 chat page cleared the screen when the first question of a saved chat created the chat, so that question disappeared from view until a reload (it was saved correctly). Found while testing group 2; fixed |
 
 ---
 
@@ -857,9 +950,10 @@ downloaded into `web/static/vendor/`.
 - [x] Step 3 close-out code: chain set by the rule, every failure traced, seven fixes, replay, security runner carries on; 333 offline tests
 - [x] Owner: close-out applied; re-runs 8 of 8 on three models; Ollama C03 and Groq's last 12 attacks blocked; merged as PR #6; tags `v0.3.0-step3` and `v0.3.1-step3` (19 to 24 Dec)
 - [x] Step 4 group 1 code: server, modes, limits, sign-in, chats, samples and coverage data, web attack cases (50 of 50); 380 offline tests (24 Dec)
-- [ ] Owner: apply group 1, run the three modes on the laptop, push the branch
-- [ ] Step 4 group 2: the look, the pages, the Earth orb at 16 seconds a turn
-- [ ] Step 4 group 3: voice and her name, samples approved, checklist, merge, tag `v0.4.0-step4`
+- [x] Owner: group 1 applied, the three modes run on the laptop, branch pushed (25 Dec)
+- [x] Step 4 group 2 code: pages, fonts, the Earth at 16 s, "What data do you have?", folding samples, resizable panels, team network guide; 403 offline tests (25 Dec)
+- [ ] Owner: apply group 2 (fonts and Earth scripts), check the pages and the live Earth, push the branch
+- [ ] Step 4 group 3: voice and her name, the local-mode installer, samples approved, checklist, merge, tag `v0.4.0-step4`
 
 ---
 
@@ -887,7 +981,10 @@ downloaded into `web/static/vendor/`.
 | Q-23 | Approve the sample question list after seeing each real answer | Open, **group 3** (E-129, E-139): ten draft questions in `web/static/samples.json` |
 | Q-24 | Energy card: **É** or a plain E? | É, as designed (the owner confirmed on 24 Dec that the design stands); one word changes it |
 | Q-25 | Groq's tokens-a-day limit after the 24 Dec change (the API sends only requests a day and tokens a minute) | Open: read it in Groq's console when convenient; `docs/LIMITS.md` keeps 200,000 until then |
-| Q-26 | Approve the restyled sign-in page, the "What she knows" drawer (desktop and phone) and the live Earth | Open, **group 2** |
+| Q-26 | Approve the restyled sign-in page, the "What she knows" drawer (desktop and phone), the live Earth, and the chat page's new folding samples, resizable panels and welcome | Open: **built in group 2**, for the owner to look at on his laptop |
+| Q-27 | A full Windows installer (`.exe`) for local mode, beyond group 3's double-click setup? | Open, **after `v1.0.0`** (E-146): weigh it once the setup script has been used by someone non-technical |
+| Q-28 | Let team users change their own password in the app (today the admin resets it with `set_password.py`)? | Open, **after Step 4**: it adds a web form that changes accounts, which E-135 avoided on purpose; worth it only if a real team asks |
+| Q-29 | Did the server stop while the first team question was being answered (the 25 Dec screenshot)? | Open, for the owner: E-148 makes it harmless either way |
 
 ---
 
@@ -906,7 +1003,7 @@ pre-commit install
 
 Copy-Item .env.example .env       # then add your Groq and Gemini keys in .env (never in chat)
 
-pytest                             # 380 offline tests, including the injection suite
+pytest                             # 403 offline tests, including the injection suite
 python scripts/build_data.py --from-snapshot   # the database, with the group-maths macros
 python scripts/check_providers.py  # which models your keys can use (keys never shown)
 python scripts/chat.py             # talk to Emolé (Ollama running, or EMOLE_MODE=public with keys)
@@ -915,7 +1012,9 @@ pip install -r requirements-eval.txt                 # MLflow, for evaluation ru
 python scripts/evaluate.py --provider ollama:qwen2.5:7b-instruct --note "baseline"
 python scripts/run_security.py --standin             # 50 of 50 expected
 python -m web.app                                    # the website: http://127.0.0.1:8000 (EMOLE_MODE in .env)
-python scripts/set_password.py                       # team mode: create a sign-in
+python scripts/set_password.py                       # team mode: create a sign-in (--remove NAME takes one away)
+python scripts/download_fonts.py                     # only if web/static/fonts/ is missing (checked files)
+pip install -r requirements-tools.txt; python scripts/make_earth_textures.py   # only to rebuild the Earth
 python scripts/replay_eval.py                        # saved runs through today's code, no model calls
 mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
 
@@ -931,6 +1030,16 @@ To rebuild from files already downloaded, with no internet: `python scripts/buil
 
 | Term | Plain meaning |
 |---|---|
+| Shader | A small program that runs on the graphics chip and paints every pixel; the Earth orb is one |
+| WebGL | The browser's way of letting a page use the graphics chip |
+| Flat map (equirectangular) | The whole Earth unrolled into a rectangle twice as wide as it is tall, so a shader can wrap it round a ball |
+| Blur levels (mipmaps) | Smaller, smoother copies of a picture that the chip uses when the picture is drawn small, so it does not shimmer |
+| WOFF2 | The compressed font file format browsers download |
+| Mark positioning | The part of a font that places accents above or below letters; Fraunces lacks it |
+| localStorage | A small store in the visitor's own browser; Emolé keeps panel sizes there, nothing else |
+| 0.0.0.0 | "Listen on every network card": lets other computers on the network reach the site |
+| Firewall | The part of the operating system that blocks connections from other computers unless allowed |
+| DHCP reservation | A router setting that gives one computer the same network address every time |
 | Limiter | The code that counts each visitor's questions and refuses the ones over the limit (`web/limits.py`) |
 | Visitor id | A random name kept in the signed cookie, so the site can count one visitor's questions without knowing who they are |
 | Salted hash | A scrambled fingerprint made with a secret that changes every day, so a stored value cannot be traced back to an address |

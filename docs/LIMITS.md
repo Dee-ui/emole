@@ -61,7 +61,12 @@ settings) and restart. No code changes. For example, a group of friendly testers
 - **What the visitor sees:** the server's own numbers, never the browser's: every answer
   and `/api/me` carry `remaining`, `limit` and `resets_in_seconds`. The top bar shows
   "7 of 10 questions left today", in light gold at 2 or fewer. At 0 the box to type in and
-  the sample questions are switched off, and the page says when the questions come back.
+  the sample questions are switched off, and the page says when the questions come back,
+  both as a countdown and in the visitor's own clock: "They come back in 25 m, at 9:00 AM
+  your time" (Step 4 group 2, decision E-144). **The countdown is real, not a filler:** it
+  runs to midnight Pacific time, when the free model quotas reset, which is 9:00 in the
+  morning in Nigeria in winter (8:00 during US summer time). A visitor who runs out at
+  8:35 in Lagos waits only 25 minutes; one who runs out at 10:00 waits 23 hours.
 - **The refusals** are HTTP 429 with a `kind`: `limit_visitor`, `limit_ip`, `slow_down` or
   `demo_full`, a plain message, and the seconds until the reset (or until the minute has
   passed). The whole site full, or every provider busy, shows "The demo is full today" with

@@ -11,8 +11,9 @@ SQL query, the database computes every number, and code checks every number in h
 against the database result.
 
 > **Work in progress: Steps 1 to 3 of 6 are done** (data, engine, evaluation and safety),
-> and Step 4 (the website, the voice and the Earth orb) is being built in three parts.
-> The live demo and the video come in Steps 5 and 6.
+> and Step 4 (the website, the voice and the Earth orb) is being built in three parts: the
+> website and its look are in, her voice comes next. The live demo and the video come in
+> Steps 5 and 6.
 
 ## What is here so far
 
@@ -52,6 +53,11 @@ against the database result.
   reply without the numbers) passed after a fix. How each attack is stopped:
   [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
+- **The website** (Step 4): a landing page, the chat page with a turning Earth drawn in
+  code from public-domain map shapes (one turn every 16 seconds, Africa catching the light),
+  saved chats, a "What she knows" panel, and a credits page. One build runs three ways:
+  `local`, `team` and `public`. The look: [`docs/DESIGN.md`](docs/DESIGN.md).
+
 ## Run it
 
 ```
@@ -68,6 +74,9 @@ The website runs in one of three modes, set by `EMOLE_MODE` in `.env`: `local` (
 computer, chats saved), `team` (sign-in with roles; create sign-ins with
 `python scripts/set_password.py`) or `public` (the open demo: no sign-in, nothing saved,
 daily limits explained in [`docs/LIMITS.md`](docs/LIMITS.md)).
+
+Running it for a team on an office network, and how a teammate joins:
+[`docs/TEAM_SETUP.md`](docs/TEAM_SETUP.md).
 
 ## Data credits
 
