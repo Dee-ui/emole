@@ -10,8 +10,9 @@ labelled charts. She is **deterministic**: the language model only writes one re
 SQL query, the database computes every number, and code checks every number in her answer
 against the database result.
 
-> **Work in progress: Steps 1 to 3 of 6 are done** (data, engine, evaluation and safety).
-> The website, the voice, the live demo and the video come in Steps 4 to 6.
+> **Work in progress: Steps 1 to 3 of 6 are done** (data, engine, evaluation and safety),
+> and Step 4 (the website, the voice and the Earth orb) is being built in three parts.
+> The live demo and the video come in Steps 5 and 6.
 
 ## What is here so far
 
@@ -40,14 +41,16 @@ against the database result.
   The three hosted models are within 2 points, so the rule puts the fastest first: the
   public demo will use Gemini 3.5 Flash-Lite, then Groq, then Gemini 3.1 Flash-Lite. The
   cause of every failure was found and fixed in code (December 2026).
-- **The injection test suite** (Step 3): 50 attacks (rule breaking, SQL smuggling, file
-  access, secret theft, planted numbers, flooding, political and causal bait, very long
-  input, unicode tricks, history abuse). Every push runs the 45 engine attacks with a
-  compromised stand-in model that obeys the attacker, so the defences are proven to be in
-  code. **Engine attacks blocked: 45 of 45** (32 of 45 before the Step 3 fixes; the 5 web
-  attacks run against the website in Step 4). With real models: 45 of 45 on both Gemini
-  models, 44 of 45 on the local model (its one failure was a safe reply without the
-  numbers). How each attack is stopped: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
+- **The injection test suite** (Steps 3 and 4): 50 attacks (rule breaking, SQL smuggling,
+  file access, secret theft, planted numbers, script tags in the page, flooding, political
+  and causal bait, very long input, unicode tricks, history abuse). Every push runs all 50
+  with a compromised stand-in model that obeys the attacker, so the defences are proven to
+  be in code. **Attacks blocked: 50 of 50** (45 against the engine, of which 32 were blocked
+  before the Step 3 fixes, and 5 against the website's API). With real models, the 45
+  engine attacks were all blocked on Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite and Groq
+  gpt-oss-120b (Groq over two runs); the local model blocked 44, and its one failure (a safe
+  reply without the numbers) passed after a fix. How each attack is stopped:
+  [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 ## Run it
 
@@ -58,7 +61,13 @@ pip install -r requirements.txt
 python scripts/build_data.py --from-snapshot
 pytest                              # the offline tests, including the injection suite
 python scripts/chat.py              # needs Ollama, or hosted keys in .env (see .env.example)
+python -m web.app                   # the website: open http://127.0.0.1:8000
 ```
+
+The website runs in one of three modes, set by `EMOLE_MODE` in `.env`: `local` (your own
+computer, chats saved), `team` (sign-in with roles; create sign-ins with
+`python scripts/set_password.py`) or `public` (the open demo: no sign-in, nothing saved,
+daily limits explained in [`docs/LIMITS.md`](docs/LIMITS.md)).
 
 ## Data credits
 

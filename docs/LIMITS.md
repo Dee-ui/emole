@@ -1,0 +1,88 @@
+# Emolé's public limits
+
+**Step 4, 24 December 2026.** The public demo answers with free model quotas that every
+visitor shares, and the owner's own test runs use the same keys and the same daily quota.
+This page says what the free quotas are, how the limits were worked out from them, every
+setting, and how to change them. The code is `web/limits.py`; the decisions are E-124 to
+E-127 in `docs/PROJECT_STATE.md` (agreed as DR-11 to DR-14 on 19 December, confirmed by the
+owner on 24 December 2026).
+
+## 1. The free quotas behind the public chain
+
+The public chain is set in `src/emole/config.py` by the Step 3 rule: Gemini 3.5 Flash-Lite,
+then Groq gpt-oss-120b, then Gemini 3.1 Flash-Lite.
+
+| Model | Free daily limit | Checked | Questions it can serve in a day |
+|---|---|---|---|
+| Gemini 3.5 Flash-Lite | 500 requests | owner's AI Studio, 29 Nov 2026 (Gemini does not send its limits back) | about 280 (about 1.8 model calls a question) |
+| Groq gpt-oss-120b | 100 requests, 8,000 tokens a minute | `scripts/check_providers.py`, 24 Dec 2026 | about 35 (see below) |
+| Gemini 3.1 Flash-Lite | 500 requests | owner's AI Studio, 29 Nov 2026 | about 280 |
+| **Total, in theory** | | | **about 595** |
+
+**Groq changed on 24 December.** On 4 December Groq allowed 1,000 requests a day; the check
+on 24 December shows 100 for gpt-oss-120b, gpt-oss-20b and qwen3.8-27b alike. Groq does not
+send its tokens-a-day limit back; the last reading (200,000, owner's console, 29 November)
+is kept until the console says otherwise. At about 5,580 tokens a question that is about 35
+questions; at about 1.8 calls a question, 100 requests is about 55. The smaller of the two,
+**35**, is what counts, so the total is unchanged by the new request limit. Groq is second
+in the chain, so it only answers when Gemini 3.5 Flash-Lite is busy.
+
+Greetings, thanks, the introduction, the opinion decline, unknown names and impossible
+years are answered by code and use no quota at all.
+
+## 2. The limits, and why these numbers
+
+| Setting | Default | What it means | Why |
+|---|---|---|---|
+| `EMOLE_DAILY_LIMIT` | 10 | questions a day for one visitor | at 10 each, about 45 visitors would need to use all of theirs to fill the site |
+| `EMOLE_IP_DAILY_LIMIT` | 30 | a looser ceiling for one internet connection | stops someone clearing their cookies for 10 more; loose because offices, campuses and mobile networks put many people behind one address |
+| `EMOLE_SITE_DAILY_CAP` | 450 | questions a day for the whole site | about 595 in theory, less a quarter for retries, failed calls and the owner's own tests |
+| `EMOLE_FLOOD_PER_MINUTE` | 10 | requests a minute to the ask route, per visitor and per connection | a person types far slower; a script does not. Refused requests count too |
+| `EMOLE_LIMIT_TZ` | America/Los_Angeles | when "a day" ends | Gemini, the biggest quota, resets at midnight Pacific time: 9 am in Nigeria in winter, 8 am during US summer time |
+
+To change one, put the new value in `.env` (on Render, in the service's environment
+settings) and restart. No code changes. For example, a group of friendly testers could get
+`EMOLE_DAILY_LIMIT=20` for a day.
+
+## 3. How the counting works
+
+- **Who is one visitor:** a random id kept in the signed session cookie. The connection's
+  address is only the second, looser ceiling.
+- **The address is never stored.** Only a short hash of it is kept, made with a secret salt
+  that changes every day, so a stored value cannot be tied to anyone after that day. A test
+  checks that the raw address appears in no counter, no reply and no log line.
+- **What counts as a question:** only a real model answer. A refused request, a "busy"
+  reply, a message that is too long, and anything answered by code cost nothing. A
+  remembered answer (the same question again, answered at once from memory) counts like the
+  first, so a click on a sample question always costs one, as the page says.
+- **When it is checked:** before the engine runs, so a refused question costs no quota. A
+  slot is reserved under a lock, then given back if the reply does not count, so two quick
+  clicks at 9 of 10 cannot both get through (a test sends two at once).
+- **What the visitor sees:** the server's own numbers, never the browser's: every answer
+  and `/api/me` carry `remaining`, `limit` and `resets_in_seconds`. The top bar shows
+  "7 of 10 questions left today", in light gold at 2 or fewer. At 0 the box to type in and
+  the sample questions are switched off, and the page says when the questions come back.
+- **The refusals** are HTTP 429 with a `kind`: `limit_visitor`, `limit_ip`, `slow_down` or
+  `demo_full`, a plain message, and the seconds until the reset (or until the minute has
+  passed). The whole site full, or every provider busy, shows "The demo is full today" with
+  a link to the demo video (Step 6; the landing page until then) and to the local setup.
+
+## 4. What is known and accepted
+
+- **The counters live in memory in one process.** A restart, or Render's free plan going
+  to sleep after 15 quiet minutes, resets them. The providers' own limits are the real
+  backstop, and the "demo is full today" message also appears when a provider says no
+  (tested). If the site ever runs more than one worker, the counters need a shared store:
+  a Step 5 decision.
+- **The visitor's address behind a proxy.** Anyone can send an `X-Forwarded-For` header, so
+  none is trusted unless it is named in `EMOLE_CLIENT_IP_HEADER`. Public reports say
+  Render's proxy adds the address it saw to the END of `X-Forwarded-For` without removing
+  what the visitor sent, so `EMOLE_CLIENT_IP_HEADER=x-forwarded-for` with
+  `EMOLE_PROXY_HOPS=1` takes the last address. Step 5 checks this on the live service
+  before relying on it. Until then the setting is empty and the connection's own address
+  is used, which on a laptop is right.
+- **Do not run the evaluation or the security suite on a day the public demo is live.**
+  One full evaluation run uses about 340,000 tokens from the same quota. (The suite's 5
+  web cases use the stand-in model and cost nothing.)
+- **Re-check the quotas before launch** with `python scripts/check_providers.py` and in
+  AI Studio: free limits change, as Groq's did on 24 December 2026.

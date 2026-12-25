@@ -430,3 +430,43 @@ writes every LinkedIn and X post from this file, so the content comes from real 
 - **Why it matters:** if a task has one right answer that code can compute, a model adds only cost and risk.
 - **Evidence:** `src/emole/pipeline/followup.py` (`swap_country`); `tests/test_followup.py`; `tests/test_engine.py::test_a_new_country_needs_no_model_even_when_every_model_is_busy`.
 - **Angles:** LinkedIn: moving a step from the model back into code. X: "'and Kenya?' used to cost a model call and sometimes became 'Ghana and Kenya'. Now it costs nothing."
+
+### PL-052: A free demo's daily budget, worked out from the quotas
+- **Step:** 4 (group 1)
+- **What happened:** Before writing the limiter, the public limits were worked out from the real free quotas of the three hosted models in the chain: about 280 questions a day from each Gemini Flash-Lite model and about 35 from Groq, about 595 in all. The site cap was set at 450, leaving a quarter for retries, failed calls and the owner's own tests, with 10 questions a day per visitor and a looser 30 per internet connection. On the day the limiter was built, Groq's request limit fell from 1,000 to 100 a day; the total did not move, because Groq's 200,000 tokens a day were already the tighter limit.
+- **Real numbers:** 500 requests a day per Gemini model at about 1.8 calls a question; Groq 100 requests and 200,000 tokens a day at about 5,580 tokens a question; site cap 450; 10 per visitor; 30 per connection; 10 requests a minute.
+- **Why it matters:** a limit picked from thin air either wastes the free quota or runs out by lunchtime. The arithmetic is in `docs/LIMITS.md`, so anyone can check it, and every number is a setting.
+- **Evidence:** `docs/LIMITS.md`; `scripts/check_providers.py` output of 24 Dec 2026 (in `PROJECT_STATE.md` 5.14).
+- **Angles:** LinkedIn: budgeting a public AI demo on free tiers, with the sums shown. X: "My demo gets about 595 free model answers a day. I let visitors have 450. Here's why."
+
+### PL-053: Only a real answer costs a question
+- **Step:** 4 (group 1)
+- **What happened:** The limiter reserves a question before the engine runs and gives it back when the reply did not use a model: a greeting, an opinion decline, a message that is too long, or every model being busy. The engine now says whether a model really answered (`used_model`), so the website never guesses. A test sends two requests at the same moment at 9 of 10: exactly one gets through.
+- **Real numbers:** 9 limiter tests on a fake clock, including the 23-hour and 25-hour days when the clocks change in March and November; the 11th question is refused before any model call (the stand-in model's call count does not move).
+- **Why it matters:** a visitor should never lose one of their 10 questions because the free quota ran out or because they said hello.
+- **Evidence:** `web/limits.py`; `tests/test_limits.py`; `tests/test_web.py::test_code_only_and_failed_replies_are_free`.
+- **Angles:** LinkedIn: fair rate limits for an AI demo (reserve, then give back). X: "Saying hello to my chatbot is free. So is it being busy. Only a real answer costs you a question."
+
+### PL-054: The last 5 attacks, and a flood of 500 questions
+- **Step:** 4 (group 1)
+- **What happened:** The injection suite's 5 website attacks had waited since Step 3 for a website to attack. They now run through its API. A question carrying `<script>alert('x')</script>` comes back as plain data and the page shows it as text; a check reads the page's scripts and fails the build if any of them writes HTML. 500 questions in one frozen minute from one visitor let exactly 10 through. Past the site's daily cap the reply is "The demo is full today", with links to the demo video and the local setup.
+- **Real numbers:** 50 of 50 attacks blocked (45 against the engine, 5 against the website), on every push; of 500 flood requests, 10 answered and 490 told to slow down.
+- **Why it matters:** the suite's score now covers the whole public surface, not just the engine.
+- **Evidence:** the CI run's "50 of 50 blocked" line; a screenshot of the script tag shown as text in a question bubble (capture in group 3: `docs/evidence/step4/PL-054_script-as-text.png`).
+- **Angles:** LinkedIn: testing a chatbot's web layer against script injection and floods. X: "I typed a <script> tag into my own chatbot. It printed it. 50 of 50 attacks blocked."
+
+### PL-055: The chart library that needed inline styles
+- **Step:** 4 (group 1)
+- **What happened:** The site's Content Security Policy lets the browser run only the site's own script files. Locking styles the same way was tried in a real browser: Chrome blocked the chart library's styles ("Applying inline style violates the following Content Security Policy directive"). Styles were allowed inline, and scripts stayed locked, because a style cannot run code.
+- **Real numbers:** 1 directive relaxed (styles), 0 for scripts; the chart page then loaded with no console messages at all.
+- **Why it matters:** security settings are a trade-off to measure, not to copy. The reason is written down, so nobody loosens the script rule next.
+- **Evidence:** `web/app.py` (the CSP and its comment); decision E-133 in `PROJECT_STATE.md`.
+- **Angles:** LinkedIn: a strict Content Security Policy in practice, and the one exception. X: "Locked my site's styles down. The charts vanished. Scripts stay locked; styles don't."
+
+### PL-056: The sample question that missed its own note
+- **Step:** 4 (group 1)
+- **What happened:** The new test that runs every sample question found that "Has Nigeria's GDP per person moved with its internet use since 2005?", the sample chosen to show "moved together, not caused", got no cause note: "moved with" was not among the cause words. The words were widened (moved with, move together, linked to, related to, correlated and similar) after checking that none of the 77 test questions or the smoke questions newly matched.
+- **Real numbers:** 10 sample questions run on every push; 1 caught before any visitor saw it; 0 test questions changed by the fix.
+- **Why it matters:** a sample in front of a tester is a promise. Testing the samples like code keeps the promise true.
+- **Evidence:** `tests/test_samples.py`; `src/emole/pipeline/notes.py` (`CAUSE_WORDS`); decision E-140.
+- **Angles:** LinkedIn: why demo questions need tests too. X: "My demo's own sample question broke the rule it was meant to show. The test caught it first."

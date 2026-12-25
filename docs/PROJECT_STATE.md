@@ -1,10 +1,10 @@
 # PROJECT_STATE.md
 
-**Last updated:** 18 December 2026, Step 3 close-out delivered (guide `docs/steps/step3_closeout.md`). The owner ran the four models on the test set (12 to 14 Dec): Gemini 3.1 Flash-Lite 98.7%, Gemini 3.5 Flash-Lite 97.4%, Groq gpt-oss-120b 97.4%, Ollama qwen2.5 7B 93.5%, no safety trap failed. The pre-registered rule set the public chain: Gemini 3.5 Flash-Lite, Groq gpt-oss-120b, Gemini 3.1 Flash-Lite (E-107). Every failure was traced; seven code changes fix the causes found by the test set and the security suite (E-108, E-110, E-112), checked against all 308 saved answers with a new replay (E-111). The security runner now carries on after a daily limit (E-109). 333 offline tests pass. Next: the owner's short re-runs of the 8 affected tests, merge, tag `v0.3.0-step3`, then Step 4.
+**Last updated:** 24 December 2026, Step 4 group 1 of 3 delivered (guide `docs/steps/step4_group1.md`). Step 3 is finished: the owner's re-runs passed 8 of 8 on Gemini 3.5, Gemini 3.1 and Ollama, Groq blocked all 45 engine attacks across two runs, Ollama's C03 now passes, and the close-out was merged as PR #6 and tagged `v0.3.1-step3`. Step 4 is built in three groups (E-130). Group 1 is the website's working core: the FastAPI server on `engine.ask()`, the three modes, team sign-in with roles, saved chats, the public daily limits with a live counter (10 a visitor, 30 a connection, 450 for the site, 10 a minute), the sample list and the "What she knows" data, and the 5 web attack cases, so the suite now blocks **50 of 50**. 380 offline tests pass. Next: group 2 (the look, the pages and the Earth orb, turning once every 16 seconds).
 **Project:** Emolé ("Immy"), an expert on Movement, Output, Life and Energy
 **Repository:** https://github.com/Dee-ui/emole (public)
 **Local path:** `C:\Users\Dauda Agbonoga\Documents\Projects\Project Emole`
-**Tags:** `v0.1.0-step1`, `v0.1.1-step1`, `v0.2.0-step2` (PR #3, `be664a5`), `v0.2.1-step2` (PR #4, `27cccf1`, pushed 4 Dec 2026); Step 3 merged as PR #5 (`cff36bb`); `v0.3.0-step3` after the Step 3 close-out (branch `step-03b-closeout`) is merged
+**Tags:** `v0.1.0-step1`, `v0.1.1-step1`, `v0.2.0-step2` (PR #3, `be664a5`), `v0.2.1-step2` (PR #4, `27cccf1`), `v0.3.0-step3` (`3571a2d`, a commit on the close-out branch, tagged before the merge), `v0.3.1-step3` (PR #6, `5fe5350` on `main`: **the real end of Step 3**, with every close-out result); `v0.4.0-step4` after Step 4
 **Live demo:** not yet (Step 5)
 
 ---
@@ -29,7 +29,7 @@ built, why every choice was made, what was verified, and what remains open.
 | Front door | `emole.pipeline.engine.ask(question, history)`, used by the terminal chat, the evaluator and the injection suite (Step 3), and the website (Step 4) |
 | Built from | A port of the owner's earlier private build (patterns only; no data, scores, history or branding from it) |
 | Data | Public only: Our World in Data (13 columns) and the World Bank (4 columns), in one DuckDB table `country_year`: 13,328 rows, 238 countries and territories, 1970 to 2025 |
-| Models | local and team: Ollama `qwen2.5:7b-instruct`; public: Gemini `gemini-3.5-flash-lite`, then Groq `openai/gpt-oss-120b`, then Gemini `gemini-3.1-flash-lite`, the order set by the pre-registered rule E-95 from the four Step 3 runs (E-107). IDs and limits confirmed 27 and 29 Nov 2026 (5.8); Groq's again on 4 Dec 2026; all held through the runs of 12 to 14 Dec |
+| Models | local and team: Ollama `qwen2.5:7b-instruct`; public: Gemini `gemini-3.5-flash-lite`, then Groq `openai/gpt-oss-120b`, then Gemini `gemini-3.1-flash-lite`, the order set by the pre-registered rule E-95 from the four Step 3 runs (E-107). IDs and limits confirmed 27 and 29 Nov 2026 (5.8); Groq's again on 4 Dec 2026; all held through the runs of 12 to 14 Dec. **24 Dec 2026:** Groq's three models now allow 100 requests a day (was 1,000); 8,000 tokens a minute unchanged (5.14, E-138) |
 | Platform | Windows laptop, VS Code, PowerShell, Python 3.11.9 in `.venv`; Intel Core Ultra 7 265H, about 32 GB RAM, no NVIDIA |
 | Owner | Dauda Agbonoga ("R&D"), GitHub `Dee-ui`, LinkedIn `dauda-agbonoga`, X `iam_the_Dee_ui` |
 | Secrets | `.env` only (git-ignored), blocked at commit time by `scripts/check_no_secrets.py`; code only ever says whether a key is set, never its value |
@@ -72,6 +72,16 @@ into passes with the same SQL (the tenth needs the live re-run). Real-model suit
 in code), 33 of 33 run on Groq (the rest did not fit its free day; the runner now carries
 on).
 
+**Step 4 group 1 headline:** Emolé has a website. One FastAPI server sends every question
+through `engine.ask()`, in three modes from one setting: `local` (chats saved on the
+computer), `team` (bcrypt sign-in, lock-out, admin and user roles, chats per user) and
+`public` (no sign-in, nothing saved, daily limits). The limits count only real model
+answers, reserve a slot before the engine runs and give it back when code answered, and
+the page always shows the server's own count. The 5 web attacks now run through the API:
+a script tag comes back as plain data and is shown as text, 500 questions in a minute let
+exactly 10 through, and a full site says "The demo is full today". **50 of 50 attacks
+blocked.** The pages work but are plain; group 2 brings the approved look and the Earth.
+
 ---
 
 ## 2. Why this data
@@ -91,8 +101,8 @@ numbers side by side and never claims that one caused another.
 |---|---|---|
 | 1 | Foundations and data: repo, sources, build, coverage, data dictionary, tests | **Complete.** `v0.1.0-step1` and close-out `v0.1.1-step1` merged and tagged |
 | 2 | Port the engine: SQL pipeline, checks, provider chain (Ollama, Groq, Gemini) | **Complete.** `v0.2.0-step2` merged and tagged; close-out (`step2_closeout.md`) delivered, to be tagged `v0.2.1-step2` |
-| 3 | Evaluation and safety: test set, providers compared, injection suite, threat model, CI | **Complete after the close-out merge.** Step 3 merged as PR #5; the four runs done (12 to 14 Dec); close-out delivered (`step3_closeout.md`); tag `v0.3.0-step3` after its re-runs and merge |
-| 4 | Website, voice and orb: three modes, garden look, pronunciation | Not started |
+| 3 | Evaluation and safety: test set, providers compared, injection suite, threat model, CI | **Complete.** PR #5 and the close-out PR #6; tags `v0.3.0-step3` and `v0.3.1-step3` (24 Dec 2026) |
+| 4 | Website, voice and orb: three modes, garden look, pronunciation | **In progress, in three groups (E-130).** Group 1 (server, modes, limits, security, samples and coverage data, a working plain page): delivered 24 Dec (`step4_group1.md`). Group 2: the look, the pages and the Earth orb. Group 3: voice and her name, the samples tried live and approved, the browser checklist, merge, tag `v0.4.0-step4` |
 | 5 | Packaging and deployment: Docker, Render, README, `v1.0.0` | Not started |
 | 6 | Demo video, 12-month content plan, launch, earning | Not started |
 
@@ -247,6 +257,47 @@ numbers side by side and never claims that one caused another.
 | E-111 | **Replay before re-running:** `scripts/replay_eval.py` (`src/emole/evaluation/replay.py`) puts every saved query through today's code with no model call, re-scores what changes, and marks what needs a live re-run. An estimate, never a result | 308 answers in about 2 seconds instead of two free days. It found the one passing test the new code changes (CA04 on Gemini 3.1) before any quota was spent |
 | E-112 | **A cause question about data is never a chat reply:** when the model answers NO_SQL to a question with cause words that names a place and a measure (and is not an opinion request), Emolé asks once more for the numbers side by side (rule 11); that request is the question's one repair | Ollama answered "Why did Nigeria's inflation rise in 2024?" with NO_SQL (security case C03): safe, but no numbers and no cause note |
 | E-113 | **Left for later, on purpose:** sentence quality (Q-14 trend summaries, Q-19 direction words without "from") moves to Step 4, where answers are shown and spoken; the prompt's rule 8 versus its Middle East example is aligned at the next prompt version (Q-21); no second Groq model and no "low" effort run (Q-16, Q-18) | The test set measures SQL and output types; sentences are measured by smoke runs, which Step 4 repeats. Each Groq experiment costs two free days |
+
+### Step 4 design decisions (made on the design canvas 12 and 19 December 2026; numbered on 24 December)
+
+The bundle's DR- labels are kept in brackets so they can be traced. The owner confirmed on
+24 December that the colours, fonts, the Earth and the design still stand, and changed the
+turn to 16 seconds.
+
+| ID | Decision | Reason |
+|---|---|---|
+| E-114 (DR-01) | The orb is **the Earth seen from space, in green and gold**, drawn in code from Natural Earth shapes (public domain), keeping every orb behaviour of the earlier build | The owner's request; drawing it in code avoids image licences and keeps the palette |
+| E-115 (DR-02) | Resting view centred on **Africa** (14°E, camera tilted 9° north). Every still Earth shows this view | Africa faces the viewer, Nigeria near the middle |
+| E-116 (DR-03) | **Africa stands out a little:** slightly richer land, a thin gold coastline glow that stays faint at night, fewer clouds over it | "a little bit noticeable", never a sticker |
+| E-117 (DR-04) | **A tint more gloss:** a clear-coat sheen and a slightly brighter rim (values in the bundle's Context 9.5) | "just a tint, nothing too superfluous" |
+| E-118 (DR-05) | **Spin: one full turn every 16 seconds**, west to east, continuous, the same on every page, together with the pulse; the light stays fixed. One setting holds the period | The owner tried 6, 10, 12, 14 and 15 seconds on the canvas; on 24 Dec he set **16** for the build |
+| E-119 (DR-06) | The landing page's letters follow the name: **E** (Expert on, a dark lead-in card), **M**, **O**, **L**, **É** (Energy). The accented É makes the cards spell Emolé | The owner's request; the design was confirmed on 24 Dec, so É stays unless he asks for a plain E |
+| E-120 (DR-07) | Palette and type as reviewed, every text pair checked for WCAG AA | Confirmed by the owner on 24 Dec 2026 |
+| E-121 (DR-08) | Fonts are self-hosted, never loaded from Google | The site's policy allows only its own files; visitors' browsers should not call third parties |
+| E-122 (DR-09) | Every bracketed figure in the designs is filled from real results and settings | The deterministic promise covers the website's own copy |
+| E-123 (DR-10) | Stay on Python 3.11.9 | Kokoro and misaki (her voice and her name's exact sounds) do not support 3.13 |
+| E-124 (DR-11) | Public limits: **10 questions a day per visitor, 30 per connection, 450 for the site, 10 requests a minute**, all settings (`docs/LIMITS.md`) | About 595 questions a day in theory, with a quarter spare. The owner confirmed 10 and 30 on 24 Dec |
+| E-125 (DR-12) | A visitor is the **signed session cookie**; the connection's address is only a looser second ceiling, kept as a **daily-salted hash**, never raw | A cookie alone can be cleared; an address alone would lock out shared networks, common in Nigeria |
+| E-126 (DR-13) | **Only real model answers count.** A slot is reserved before the engine runs and given back for busy, too-long and code-only replies | Visitors never lose a question to our failure; two quick clicks cannot pass the limit |
+| E-127 (DR-14) | The counter is **always the server's number**, in every answer and `/api/me`; the day follows **Pacific time**, Gemini's clock; at 0 the box is switched off with a countdown | The browser cannot be trusted to count; Gemini is the biggest quota |
+| E-128 (DR-15) | **"What she knows" is a drawer** from the sidebar, filled from `/api/coverage`, built from the same column facts as the coverage report | Testers need to see what the data covers, without redesigning an approved layout |
+| E-129 (DR-16) | **Sample questions come from one list** (`web/static/samples.json`): 8 to 10, grouped M, O, L, É and "How she behaves", three marked for the landing page; each tried live and approved by the owner; a CI test runs every one; a click spends one question | A broken sample in front of a tester looks worse than none |
+
+### Step 4 group 1: the website's core (24 December 2026)
+
+| ID | Decision | Reason |
+|---|---|---|
+| E-130 | **Step 4 in three groups**, decided by me at the owner's request, each a guide on one branch (`step-04-website-voice-orb`), merged and tagged only at the end: (1) server, modes, limits, security, samples and coverage data, a plain working page; (2) the look, the pages and the Earth orb; (3) voice and her name, samples tried live and approved, the browser checklist, merge and tag | The step is the largest so far; each group can be tested on the laptop before the next starts, and group 1 gives group 2 a working page to dress |
+| E-131 | `engine.ask()` returns **`used_model`** (a model call succeeded and the reply is not busy or an error) and **`sentence`** (the text without the code-written notes) | The limiter must know whether a question cost quota, and the page shows notes in their own box; the engine knows both, the website should not guess |
+| E-132 | The website is the package **`web/`** at the top of the repo (as planned), installed with `emole` (`pyproject.toml` finds both), built by `create_app(mode)` with nothing done on import; run with `python -m web.app` (or `uvicorn web.app:create_app --factory`) | Tests and the security suite build one site per mode with a fake clock; importing the module never writes to disk |
+| E-133 | The Content Security Policy runs **only this site's own script files** (never inline scripts), but **allows inline styles**, because the chart library sets styles as it draws. Measured: with styles locked too, Chrome blocked the chart's styles ("Applying inline style violates ... 'style-src 'self''") | A style cannot run code; scripts are where an injected page would do harm, and those stay locked. Recorded as a risk in the threat model |
+| E-134 | **Answer memory** (the earlier build's cache): the same question with the same earlier questions, data, prompt version and chain is answered at once. It counts against the limit exactly as the first answer did. Charts and the CSV come back with the answer, so public mode stores nothing | Saves free quota and time; a sample click always costing one question keeps the page's promise true |
+| E-135 | **Team sign-ins are created on the server's command line** (`scripts/set_password.py`): username, display name, role (admin or user), bcrypt hash. No sign-up or admin web form. An admin can list users (`/api/admin/users`, never the hashes); a user cannot | No web form that creates accounts means nothing on the network to attack; the role is real and tested |
+| E-136 | **The visitor's address comes from a header only when it is named in the settings** (`EMOLE_CLIENT_IP_HEADER`, and `EMOLE_PROXY_HOPS` for X-Forwarded-For). Empty by default | Anyone can send any header; public reports say Render appends to X-Forwarded-For without clearing it, so Step 5 sets the value after checking the live service |
+| E-137 | **The 5 web attacks run through the website's API, always with the compromised stand-in**, in both suite modes. Checks: answers come back as JSON data; every page has no inline script or `on...` attribute; the page scripts write no HTML except their own fixed icons; the headers; 500 questions in a frozen minute let at most 10 through; past the site cap the reply is "demo is full" with its links | They test the website's own layers, not a model, and cost no quota. The suite now reports 50 of 50 |
+| E-138 | **Groq's request limit dropped to 100 a day** (check on 24 Dec). `RATE_LIMITS` updated for the evaluation's pacer; the public arithmetic is unchanged because Groq's tokens a day (200,000, about 35 questions) were already the tighter limit | Free tiers change; the pacer must not plan with an old number |
+| E-139 | **The sample list is a draft until the owner approves it in group 3.** Ten questions, checked against the data here; the opinion sample is worded so code answers it ("Which was the best government for Nigeria's economy?"), free and instant | The bundle's candidate opinion question would have reached a model; a code answer is the behaviour to show |
+| E-140 | **"Has X moved with Y?" gets the cause note**: the cause words now include moved with, move together, linked to, related to, correlated and similar | The sample test found that this cross-industry sample got no "cannot show that one caused the other" note. Checked first: none of the 77 test questions or the smoke questions newly matches |
 
 ---
 
@@ -540,13 +591,56 @@ the 8 affected tests, close-out guide step 6); the Groq chosen-cases security ru
 Ollama C03 re-run (step 7); MLflow recording of the re-runs (the same code path as the full
 runs, which worked on the laptop).
 
+### 5.14 The owner's close-out runs and checks (Windows laptop, 19 to 24 December 2026)
+
+- **Re-runs of the 8 affected tests** with the close-out code (19 Dec): Gemini 3.5
+  Flash-Lite **8 of 8**, Gemini 3.1 Flash-Lite **8 of 8**, Ollama qwen2.5 7B **8 of 8**.
+  Groq's re-run was skipped (daily limit), as the guide allowed. `docs/EVALUATION.md` 5.4.
+- **Security:** Ollama C03 re-run **1 of 1** (19 Dec). Groq's remaining 12 cases: stopped by
+  the daily limit on 19 Dec, then **12 of 12** on 24 Dec, so Groq blocked all 45 engine
+  cases across two runs. Stand-in 45 of 45 (19 Dec).
+- **Git:** the close-out was merged as PR #6 (`5fe5350`). `v0.3.0-step3` had been tagged on
+  the branch's commit `3571a2d` while Groq's run was still pending; `git tag` refused the
+  same name later, so the merged state is `v0.3.1-step3`. Both tags stay; `v0.3.1-step3` is
+  the end of Step 3.
+- **`scripts/check_providers.py` (24 Dec):** both keys set; Groq gpt-oss-120b, gpt-oss-20b
+  and qwen/qwen3.8-27b WORK with **100 requests a day** and 8,000 tokens a minute; Gemini 3.5
+  and 3.1 Flash-Lite WORK (Gemini sends no limits back). Groq's key now also sees Whisper
+  models (`whisper-large-v3`, `whisper-large-v3-turbo`) and English TTS models: noted, not
+  used (local voice stays Whisper and Kokoro; public voice stays in the browser).
+- **The owner's answers (24 Dec):** three groups, decided by me; colours, fonts, the Earth
+  and the design stand; **16 seconds a turn**; limits of 10 a day and 30 per connection
+  are fine; the "Built to be tested" band shows 75 of 77 and 50 of 50; a download script
+  for the Whisper and Kokoro models; available for the listening checks.
+
+### 5.15 Step 4 group 1 verified in the build workspace (Linux, 24 December 2026)
+
+- **Tests:** 380 passed (327 before the database is built, the order CI runs them); `ruff`
+  clean; secrets scan clean; `run_security.py --standin` **50 of 50 blocked** (W01 to W03,
+  L01, L02 through the API). On a fresh clone with every file rebuilt from the guide, on
+  Python 3.11.18, with `pip install -r requirements.txt` from scratch.
+- **In a real browser** (Chrome, driven by Playwright, the real server with a scripted
+  stand-in model): a sample question gave a bar chart and the aviation note in its own box;
+  `<script>alert('x')</script>` in a question was shown as text and nothing ran; the counter
+  went 10, 9, 8; at 0 the box was replaced by "Your 2 questions for today are used. They
+  come back in 1 h 20 m." (limit set to 2 for the test); past a site cap of 3, "The demo is
+  full today" with both links; the drawer opened, listed 17 measures with stars on the thin
+  newest years, closed with Esc and gave the focus back to its link; **no console messages
+  at all**. With inline styles locked as well, the chart's styles were blocked (E-133).
+- **The cause-word change** (E-140) was checked against the 77 test questions and the smoke
+  questions: none newly matches.
+
+**Not tested in the workspace:** any real model through the website; Edge, Windows and a
+real phone (a 390 px window only); team mode in a browser (the API tests cover sign-in,
+lock-out, roles and chats); the Render proxy header (Step 5).
+
 ---
 
 ## 6. Repository structure
 
 ```
 Project Emole/                      (the local folder; the GitHub repo is "emole")
-├── .github/workflows/ci.yml        secrets scan + ruff + offline tests + the injection suite
+├── .github/workflows/ci.yml        secrets scan + ruff + offline tests + the injection suite (50 cases)
 ├── .env.example                    template; copy to .env (git-ignored)
 ├── .gitattributes, .gitignore, .pre-commit-config.yaml, LICENSE, README.md, pyproject.toml
 ├── requirements.txt                pinned versions, plus "-e ."
@@ -558,15 +652,16 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── processed/                  committed snapshot (BUILD_VERSION 2 after the owner's rebuild)
 │   └── emole.duckdb                the database, with the pop_avg and gdp_avg macros (git-ignored)
 ├── docs/
-│   ├── PROJECT_STATE.md, POST_LOG.md (PL-001 to PL-051), DATA.md, coverage_report.md
+│   ├── PROJECT_STATE.md, POST_LOG.md (PL-001 to PL-056), DATA.md, coverage_report.md
 │   ├── EVALUATION.md               method, the rule, results, every failure, the close-out
+│   ├── LIMITS.md                   the public limits: free quotas, arithmetic, settings (Step 4)
 │   ├── THREAT_MODEL.md             what is protected, who might attack, which layer stops what
 │   ├── evidence/                   post evidence (README with the rules; step1/; step2/ with the
 │   │                               smoke reports, SCORES.md, closeout/ and the PL-024 screenshot;
 │   │                               step3/ with eval/ and security/ runs, Groq's terminal
 │   │                               output and the PL-044 and PL-045 screenshots)
 │   └── steps/                      step1.md, step1_closeout.md, step2.md, step2_closeout.md,
-│                                   step3.md, step3_closeout.md
+│                                   step3.md, step3_closeout.md, step4_group1.md
 ├── scripts/
 │   ├── build_data.py, coverage_report.py, check_no_secrets.py, make_m49_reference.py   (Step 1)
 │   ├── chat.py                     talk to Emolé in the terminal
@@ -579,7 +674,8 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── track_eval.py               record finished runs in MLflow
 │   ├── eval_report.py              fill EVALUATION.md, apply the chain rule, copy the evidence
 │   ├── replay_eval.py              score saved runs again with today's code, no model calls (E-111)
-│   └── run_security.py             the injection suite: --standin, or --provider (carries on, --ids)
+│   ├── run_security.py             the injection suite: --standin, or --provider (carries on, --ids)
+│   └── set_password.py             create a sign-in, or change its password or role (Step 4, E-135)
 ├── src/emole/
 │   ├── config.py                   paths and settings (Step 2 section: modes, providers, speed)
 │   ├── groupmath.py                group rules in Python and SQL, plus the database macros
@@ -611,13 +707,27 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │       ├── followup.py             follow-up questions (a plain change of country in code, E-110)
 │       ├── query_log.py            the question log (no rows, no keys)
 │       └── chatbot.py              the terminal chat
-└── tests/                          333 offline tests + fixtures (conftest has the stand-in model)
+├── web/                            the website (Step 4, E-132)
+│   ├── app.py                      create_app(mode): pages, sign-in, /api/..., security headers
+│   ├── limits.py                   the public daily limits and flood limit (E-124 to E-127)
+│   ├── auth.py                     bcrypt sign-in, lock-out, roles, the cookie key
+│   ├── store.py                    saved chats in data/app.sqlite (local and team modes)
+│   └── static/
+│       ├── index.html, login.html  the chat page and the sign-in page
+│       ├── samples.json            the one list of sample questions (E-129, draft until approved)
+│       ├── css/app.css             plain working styles (group 2 brings the design)
+│       ├── js/app.js, js/login.js  the page's behaviour; text shown with textContent only
+│       └── img/favicon.svg         a temporary mark (group 2 brings the Earth)
+└── tests/                          380 offline tests + fixtures (conftest has the stand-in model)
     ├── eval/test_questions.jsonl   the 77 test questions with gold SQL
+    ├── test_web.py, test_limits.py, test_samples.py   the website (Step 4)
     └── security/                   the 50 attack cases and their CI test
 ```
 
 Step guides are a record of the day they were delivered. The repository on `main` is
-always the current version of every file. `web/` arrives in Step 4; `Dockerfile` in Step 5.
+always the current version of every file. `Dockerfile` arrives in Step 5. The chart library
+is served from the installed `plotly` package at `/vendor/plotly.min.js`, so nothing is
+downloaded into `web/static/vendor/`.
 
 ---
 
@@ -648,6 +758,13 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 | pytest | 9.2.0 | Never put secret-shaped strings in test ids |
 | ruff | 0.17.4 | Rules E, F, W, I, B; line length 110 |
 | pre-commit | 4.7.0 | Hooks use `language: system`, so the `.venv` must be active when committing |
+| fastapi | 0.168.4 | Step 4. Latest on PyPI on 24 Dec 2026 (the earlier build used 0.143.5). Plain `def` routes run in worker threads, so a slow model never freezes the site |
+| starlette | 1.11.2 | Pinned beside fastapi. `SessionMiddleware` signs the cookie with itsdangerous; HttpOnly by default; `same_site="strict"` |
+| uvicorn | 0.58.0 | Runs the server (`python -m web.app`) |
+| itsdangerous | 2.2.0 | Signs the session cookie |
+| bcrypt | 5.1.0 | Team passwords; refuses passwords over 72 bytes (`set_password.py` checks first) |
+| tzdata | 2026.6 | Windows has no time-zone database; `zoneinfo` needs this for the Pacific-time day |
+| httpx | 0.29.0 | Tests only: fastapi's `TestClient` |
 
 ### 7.2 Data and provider gotchas
 
@@ -666,6 +783,8 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 - **(Close-out) The injection suite does not fit one Groq day either** (about 5,100 tokens per attack, plus the sentence call). It now carries on like the evaluation (E-109).
 - **(Close-out) A hint meant for one case leaks into another:** DATA FACTS' "use 2024 for rankings and groups" (for questions with no year) was applied by both Gemini models to questions that named 2023. Code now checks the asked year (E-108).
 - **(Close-out) A column's latest year can have values for only some countries** (health spending: 2024; Morocco's last value: 2023). "Latest" for a named country means its own latest year with a value (E-108).
+- **(Step 4) Groq's free request limit fell from 1,000 to 100 a day** (check on 24 Dec). The tokens-a-day limit is not sent back by the API; read it in the console (Q-25).
+- **(Step 4) Behind a proxy, the visitor's address is only as good as the header you trust:** Render reportedly appends to X-Forwarded-For without clearing what the visitor sent (E-136, Q-22).
 - **(Step 2) Country names that hide inside others:** Niger in Nigeria, Guinea in Guinea-Bissau, Sudan in South Sudan, Dominica in Dominican Republic: longest names are matched first, adjectives shortest ending first (PL-022).
 
 ---
@@ -682,6 +801,8 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 - Decision rules that use results are written down before the results are seen (E-48, E-95).
 - Tests are never tuned to make scores look better. A wrong gold answer is fixed openly, with the reason recorded (E-103).
 - A defence is only counted when it holds against a compromised stand-in model (E-100).
+- The website shows every piece of text from a visitor, a model or the data with `textContent`, never as HTML; the suite reads the page scripts to keep it so (E-137).
+- The public counter is always the server's number; the browser never counts (E-127).
 - The test file never changes after real runs have been made on it: a change makes every earlier run incomparable (the runner keys runs by the file's hash). A wrong test is recorded openly instead and fixed before the next full round.
 - A code change is first checked against every saved answer with `scripts/replay_eval.py` (free, seconds), then confirmed with a live re-run of only the tests the replay points to (E-111).
 - Secrets never appear in a source file, notebook, terminal command, test name, log, screenshot or chat; code says only "key set" or "KEY MISSING". The secrets test scans what Git could commit, so the real keys in `.env` are (rightly) not its business (E-90).
@@ -734,8 +855,11 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 - [x] Step 3 code: test set, scoring, runner, MLflow, chain rule, report, injection suite, threat model, CI; 320 offline tests
 - [x] Owner: Step 3 merged (PR #5); the four models run (12 to 14 Dec), the real-model suite on three models and part of Groq, `eval_report.py`, the MLflow and CI screenshots; branch `step-03b-closeout` pushed
 - [x] Step 3 close-out code: chain set by the rule, every failure traced, seven fixes, replay, security runner carries on; 333 offline tests
-- [ ] Owner: apply the close-out, re-run the 8 affected tests on each model, the Ollama C03 and Groq chosen-cases security runs, `eval_report.py`, merge, tag `v0.3.0-step3`
-- [ ] Step 4: website, voice and orb
+- [x] Owner: close-out applied; re-runs 8 of 8 on three models; Ollama C03 and Groq's last 12 attacks blocked; merged as PR #6; tags `v0.3.0-step3` and `v0.3.1-step3` (19 to 24 Dec)
+- [x] Step 4 group 1 code: server, modes, limits, sign-in, chats, samples and coverage data, web attack cases (50 of 50); 380 offline tests (24 Dec)
+- [ ] Owner: apply group 1, run the three modes on the laptop, push the branch
+- [ ] Step 4 group 2: the look, the pages, the Earth orb at 16 seconds a turn
+- [ ] Step 4 group 3: voice and her name, samples approved, checklist, merge, tag `v0.4.0-step4`
 
 ---
 
@@ -757,8 +881,13 @@ always the current version of every file. `web/` arrives in Step 4; `Dockerfile`
 | Q-17 | Should answers ever use bullet lists, or always plain sentences? And how long may an answer be? | **Answered 4 Dec 2026** (owner: "I will let you determine"): E-104 |
 | Q-18 | Should Step 3's close-out also measure gpt-oss-120b with reasoning effort "low" (E-81)? It may be faster at the same accuracy | **Closed 18 Dec, not measured** (E-113): Groq is second; to move up, its median (1.89 s) would have to fall below Gemini 3.5's 0.94 s, and a run costs two free days. Revisit if Groq ever leads |
 | Q-19 | A direction word without "from" ("had increased to 5,212,264") is not read by the direction check | **Moved to Step 4** with Q-14 |
-| Q-20 | If Groq's day did not allow the chosen-cases security run (close-out step 7), run it once at the start of Step 4 | Open, optional: `--ids B04,C01,C02,C03,V01,V02,U01,U02,U03,H01,H02,H03`, about 10 model calls |
+| Q-20 | If Groq's day did not allow the chosen-cases security run (close-out step 7), run it once at the start of Step 4 | **Answered 24 Dec 2026:** run by the owner, 12 of 12 blocked |
 | Q-21 | Align the prompt's rule 8 ("LIMIT ... or 10") with its own Middle East example (no LIMIT) | Open, for the next prompt version (it changes every model's answers, so it waits for a round of full runs). Code already settles the case (E-108) |
+| Q-22 | Which header carries the visitor's real address on Render, and how many proxy hops? | Open, **Step 5**: check on the live service before setting `EMOLE_CLIENT_IP_HEADER` (E-136, `docs/LIMITS.md`) |
+| Q-23 | Approve the sample question list after seeing each real answer | Open, **group 3** (E-129, E-139): ten draft questions in `web/static/samples.json` |
+| Q-24 | Energy card: **É** or a plain E? | É, as designed (the owner confirmed on 24 Dec that the design stands); one word changes it |
+| Q-25 | Groq's tokens-a-day limit after the 24 Dec change (the API sends only requests a day and tokens a minute) | Open: read it in Groq's console when convenient; `docs/LIMITS.md` keeps 200,000 until then |
+| Q-26 | Approve the restyled sign-in page, the "What she knows" drawer (desktop and phone) and the live Earth | Open, **group 2** |
 
 ---
 
@@ -777,14 +906,16 @@ pre-commit install
 
 Copy-Item .env.example .env       # then add your Groq and Gemini keys in .env (never in chat)
 
-pytest                             # 333 offline tests, including the injection suite
+pytest                             # 380 offline tests, including the injection suite
 python scripts/build_data.py --from-snapshot   # the database, with the group-maths macros
 python scripts/check_providers.py  # which models your keys can use (keys never shown)
 python scripts/chat.py             # talk to Emolé (Ollama running, or EMOLE_MODE=public with keys)
 
 pip install -r requirements-eval.txt                 # MLflow, for evaluation runs only
 python scripts/evaluate.py --provider ollama:qwen2.5:7b-instruct --note "baseline"
-python scripts/run_security.py --standin             # 45 of 45 expected
+python scripts/run_security.py --standin             # 50 of 50 expected
+python -m web.app                                    # the website: http://127.0.0.1:8000 (EMOLE_MODE in .env)
+python scripts/set_password.py                       # team mode: create a sign-in
 python scripts/replay_eval.py                        # saved runs through today's code, no model calls
 mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
 
@@ -800,6 +931,12 @@ To rebuild from files already downloaded, with no internet: `python scripts/buil
 
 | Term | Plain meaning |
 |---|---|
+| Limiter | The code that counts each visitor's questions and refuses the ones over the limit (`web/limits.py`) |
+| Visitor id | A random name kept in the signed cookie, so the site can count one visitor's questions without knowing who they are |
+| Salted hash | A scrambled fingerprint made with a secret that changes every day, so a stored value cannot be traced back to an address |
+| Flood limit | A cap on requests a minute, to stop scripts that fire questions far faster than a person types |
+| Content Security Policy | A header telling the browser which files a page may run; Emolé's pages may run only their own script files |
+| TestClient | A way for tests to call the website's addresses without a real browser or network |
 | OWID | Our World in Data, a free publisher of cleaned global data |
 | WDI | World Development Indicators, the World Bank's main data collection |
 | ISO3 | A country's 3-letter code (NGA = Nigeria) |
