@@ -8,9 +8,16 @@ twice, hidden). It saves the username with a bcrypt HASH of the password in
 secrets/users.json, which is git-ignored. The password itself is never written anywhere.
 Run it again with the same username to change the password or the role.
 
+    python scripts/set_password.py --remove USERNAME
+
+takes a person's sign-in away (Step 4 group 2). Their saved chats stay in data/app.sqlite
+until you delete that file; with the sign-in gone, nobody can open them in the app.
+How a team uses all this: docs/TEAM_SETUP.md.
+
 Why a command and not a web page: creating accounts needs someone at the server's own
 keyboard, so there is no sign-up page anyone on the network could attack (decision E-135).
 """
+import argparse
 import getpass
 import json
 
@@ -18,8 +25,33 @@ from emole import config
 from web.auth import ROLES, hash_password
 
 
+def save(users: dict) -> None:
+    config.USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    config.USERS_FILE.write_text(json.dumps(users, indent=2), encoding="utf-8")
+
+
+def remove(users: dict, username: str) -> int:
+    if username not in users:
+        print(f"There is no sign-in called '{username}'.")
+        return 1
+    admins = [n for n, u in users.items() if u.get("role") == "admin"]
+    if admins == [username]:
+        print(f"'{username}' is the only admin. Make another admin first, so someone can still "
+              "manage sign-ins.")
+        return 1
+    del users[username]
+    save(users)
+    print(f"Removed the sign-in '{username}'. Restart the website if it is running.")
+    return 0
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Create, change or remove a sign-in for Emolé.")
+    parser.add_argument("--remove", metavar="USERNAME", help="take this person's sign-in away")
+    args = parser.parse_args()
     users = json.loads(config.USERS_FILE.read_text(encoding="utf-8")) if config.USERS_FILE.exists() else {}
+    if args.remove:
+        return remove(users, args.remove.strip())
     if users:
         listed = ", ".join(f"{name} ({u.get('role', 'user')})" for name, u in users.items())
         print("Existing sign-ins:", listed)
@@ -46,11 +78,11 @@ def main():
             continue
         break
     users[username] = {"display_name": display, "role": role, "password_hash": hash_password(pw)}
-    config.USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    config.USERS_FILE.write_text(json.dumps(users, indent=2), encoding="utf-8")
+    save(users)
     print(f"\nSaved sign-in '{username}' ({role}) to {config.USERS_FILE}")
     print("Restart the website if it is running.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

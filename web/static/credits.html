@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emolé: data and credits</title>
+  <link rel="icon" href="/static/img/earth/earth_mark_96.png" type="image/png">
+  <link rel="stylesheet" href="/static/css/fonts.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/landing.css">
+</head>
+<body class="credits-page">
+  <a class="skip-link" href="#main">Skip to the content</a>
+  <header class="page-head">
+    <div class="stars" aria-hidden="true"></div>
+    <div class="glow gold hero-glow-1" aria-hidden="true"></div>
+    <nav class="nav" aria-label="Main">
+      <a class="nav-brand" href="/"><img src="/static/img/earth/earth_mark_96.png" alt="" width="36" height="36"><span>Emolé</span></a>
+      <div class="nav-links">
+        <a href="/#how">How it works</a>
+        <a href="/#modes">Ways to run her</a>
+        <a href="/credits" aria-current="page">Data and credits</a>
+        <a href="https://github.com/Dee-ui/emole">GitHub</a>
+      </div>
+      <a class="nav-cta" href="/app">Ask Emolé</a>
+    </nav>
+    <h1>Data and credits</h1>
+    <p>Where every number, map shape and letter on this site comes from, and the licence that lets Emolé use it.</p>
+  </header>
+
+  <main id="main">
+    <section class="credit-section" aria-labelledby="dataTitle">
+      <h2 id="dataTitle">The data</h2>
+      <p>Our World in Data (ourworldindata.org) and the World Bank’s World Development Indicators (data.worldbank.org), both CC BY 4.0: free to use, share and adapt, with credit. Each measure below names who made it first, where Emolé got it, the day it was downloaded and its licence. The full notes on every measure are in <a href="https://github.com/Dee-ui/emole/blob/main/docs/DATA.md">DATA.md</a>.</p>
+      <p>Aviation figures count airlines registered in each country, not all traffic at its airports.</p>
+      <ul class="credit-list" id="creditList" aria-live="polite"></ul>
+      <p id="creditNote"></p>
+    </section>
+
+    <section class="credit-section" aria-labelledby="groupsTitle">
+      <h2 id="groupsTitle">Regions and groups</h2>
+      <p>Continents and regions follow the UN Statistics Division’s M49 standard, taken from the open-source <a href="https://github.com/wooorm/un-m49">un-m49</a> package (MIT licence). Income groups and the World Bank’s regions come from the World Bank country classifications (CC BY 4.0).</p>
+    </section>
+
+    <section class="credit-section" aria-labelledby="earthTitle">
+      <h2 id="earthTitle">The Earth</h2>
+      <p>The turning Earth is drawn in code. The land shapes are Natural Earth’s 1:110m countries (naturalearthdata.com, public domain); the colours, clouds and light are made by a script in the project, with no photograph anywhere.</p>
+    </section>
+
+    <section class="credit-section" aria-labelledby="fontsTitle">
+      <h2 id="fontsTitle">The fonts</h2>
+      <p>All three are free under the SIL Open Font Licence 1.1 and are served by this site itself, so your browser never calls a font website.</p>
+      <ul class="credit-list">
+        <li><b>Fraunces</b><span>The Fraunces Project Authors, headlines and the big letters. <a href="/static/fonts/OFL-Fraunces.txt">Licence</a></span></li>
+        <li><b>Inter</b><span>The Inter Project Authors, everything you read. <a href="/static/fonts/OFL-Inter.txt">Licence</a></span></li>
+        <li><b>JetBrains Mono</b><span>The JetBrains Mono Project Authors, the SQL box. <a href="/static/fonts/OFL-JetBrainsMono.txt">Licence</a></span></li>
+      </ul>
+    </section>
+
+    <section class="credit-section" aria-labelledby="modelsTitle">
+      <h2 id="modelsTitle">The models, and what happens to your questions</h2>
+      <p>The public demo uses free hosted models (Google Gemini and Groq), with a fallback when one is busy. On free tiers, questions may be read to improve those services, so ask about public data only and type nothing personal.</p>
+      <p>The demo keeps no chats on the server. To share the free quota fairly it counts questions per visitor with a cookie, and per connection with a scrambled fingerprint of the internet address that changes every day; the address itself is never stored. On your own laptop or inside a team, Emolé runs a local model (Ollama with Qwen 2.5 7B) and nothing leaves the machine.</p>
+    </section>
+
+    <section class="credit-section" aria-labelledby="softTitle">
+      <h2 id="softTitle">The software</h2>
+      <p>DuckDB (MIT), pandas (BSD), FastAPI (MIT), Starlette and Uvicorn (BSD), Plotly.js (MIT) for the charts, and Ollama (MIT) with Qwen 2.5 (Apache 2.0) for local mode. Emolé itself is open source: <a href="https://github.com/Dee-ui/emole">github.com/Dee-ui/emole</a>.</p>
+    </section>
+
+    <section class="credit-section last" aria-labelledby="nameTitle">
+      <h2 id="nameTitle">Her name</h2>
+      <p>Inspired by <span class="yoruba" lang="yo">ìmọ́lẹ̀</span>, the Yoruba word for light. Her letters spell what she knows: Expert on Movement, Output, Life and Energy. Said ee-maw-leh.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>Built by Dauda Agbonoga</span>
+      <a href="https://github.com/Dee-ui">GitHub</a>
+      <a href="https://www.linkedin.com/in/dauda-agbonoga/">LinkedIn</a>
+      <a href="https://x.com/iam_the_Dee_ui">X</a>
+      <span class="footer-end">Emolé, expert on Movement, Output, Life and Energy</span>
+    </div>
+  </footer>
+  <script src="/static/js/credits.js"></script>
+</body>
+</html>

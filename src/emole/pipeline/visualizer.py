@@ -34,8 +34,14 @@ CHART_WORDS = ("chart", "plot", "graph", "visuali", "diagram")
 TREND_WORDS = ("trend", "over time", "since", "from 19", "from 20", "between", "each year", "by year",
                "history", "compare", "comparison", "across", "rank", "top ", "highest", "lowest",
                "the most ", "the least ", "the fewest ")   # Step 3: "which 5 had the most" ranks
-COLORWAY = ["#1F5C45", "#C9962B", "#6E9C7F", "#3E7CB1", "#B5543C", "#8E6CBF", "#2E8B8B", "#7F8C8D",
-            "#A3B86C", "#D9822B"]
+# The garden palette (Step 4, docs/DESIGN.md): first series sunlit gold, second leaf green,
+# then a darker sage and deep gold. Every colour has at least 3:1 contrast on white, the
+# accessibility rule for lines and bars (the paler sage of the design note has 1.9:1, so a
+# darker sage stands in for it, decision E-147).
+COLORWAY = ["#B07D12", "#2D6A4F", "#6E9C7F", "#8A6510", "#1B4332", "#4A5E52", "#A8791E", "#3F7F62",
+            "#5F6F45", "#7A5A1C"]
+CHART_FONT = "Inter, Segoe UI, Arial, sans-serif"
+GRID = "#E4EEE5"
 MAX_BARS = 25
 MAX_LABELLED = 18
 MAX_PIE_SLICES = 12
@@ -230,12 +236,22 @@ def build_figure(question: str, df):
             fig = px.bar(data, x=x, y=y, color=series, barmode="group", text="_label", title=title,
                          labels=labels, color_discrete_sequence=COLORWAY)
             fig.update_traces(textposition="outside", cliponaxis=False)
-    fig.update_layout(font=dict(family="Segoe UI, Arial, sans-serif", size=13, color="#1B2A22"),
-                      paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF", margin=dict(l=60, r=30, t=60, b=60),
-                      legend=dict(orientation="h", y=-0.2))
+    fig.update_layout(font=dict(family=CHART_FONT, size=13, color="#4A5E52"),
+                      title_font=dict(family=CHART_FONT, size=15, color="#14261C"),
+                      paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF", margin=dict(l=60, r=30, t=84, b=50),
+                      hoverlabel=dict(font_family=CHART_FONT),
+                      # The key sits under the title, so it never collides with the year labels.
+                      legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="left", x=0,
+                                  title_text=""))
     if spec["kind"] != "pie":
-        fig.update_xaxes(type="category", showgrid=False)
-        fig.update_yaxes(gridcolor="#E4EDE7", tickformat="~s")
+        fig.update_xaxes(type="category", showgrid=False, linecolor=GRID, automargin=True)
+        fig.update_yaxes(gridcolor=GRID, zerolinecolor=GRID, tickformat="~s", automargin=True,
+                         title_font=dict(size=12))
+        if spec["x"] == "year" or spec["facets"]:
+            # Years need no axis title, and every second or third label is enough to read them.
+            fig.update_xaxes(title_text="", nticks=12, tickangle=0)
+    if spec["kind"] == "line" or spec["facets"]:
+        fig.update_traces(line=dict(width=3), marker=dict(size=6), cliponaxis=False)
     return fig, spec, data
 
 
@@ -262,7 +278,7 @@ def _save_png(question: str, data: pd.DataFrame, spec: dict, path: Path) -> None
                 ax.bar_label(bars, labels=labels, padding=2, fontsize=8)
         ax.set_ylabel(measure_title(y), fontsize=9)
         ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: short_number(v)))
-        ax.grid(axis="y", color="#E4EDE7")
+        ax.grid(axis="y", color=GRID)
         ax.set_axisbelow(True)
         plt.setp(ax.get_xticklabels(), rotation=45, ha="right")
         if spec["series"]:

@@ -1,0 +1,9 @@
+# Tools-only libraries (Step 4 group 2). NOT needed to run Emolé, and never installed on the
+# server or in CI. Install them only to rebuild the Earth pictures:
+#     pip install -r requirements-tools.txt
+#     python scripts/make_earth_textures.py
+# numpy comes from requirements.txt (same version everywhere). Versions checked on PyPI on
+# 25 Dec 2026; the pictures were made and checked with exactly these.
+opencv-python-headless==5.1.0.95   # blurs and map warps for the Earth maps
+Pillow==13.0.0                     # reads and writes the PNG and WebP pictures
+pyshp==3.2.0                       # reads Natural Earth's land shapes (.shp)

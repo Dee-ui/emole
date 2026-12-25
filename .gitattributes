@@ -6,6 +6,8 @@
 *.parquet binary
 *.duckdb binary
 *.png binary
+*.webp binary
+*.woff2 binary
 *.jpg binary
 *.wav binary
 *.zip binary

@@ -7,7 +7,11 @@ What lives where:
   web/limits.py   the public demo's daily limits (public mode only)
   web/auth.py     sign-in and lock-out (team mode, and local mode if EMOLE_LOCAL_LOGIN is on)
   web/store.py    saved chats (local and team modes; public mode saves nothing)
-  web/static/     the pages, styles and scripts the browser loads
+  web/static/     the pages, styles, scripts, fonts and Earth pictures the browser loads
+
+The pages (Step 4 group 2): / the landing page, /app the chat, /login (team mode), /credits.
+The landing and credits pages, and their data (/api/site, /api/credits), open without a
+sign-in in every mode: they hold public facts only. The look is described in docs/DESIGN.md.
 
 Every question goes through engine.ask(), exactly like the terminal chat and the evaluation,
 so the Step 3 scores measure what a visitor gets.
@@ -34,7 +38,8 @@ from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
 from emole import config
-from emole.data import coverage
+from emole.data import coverage, sources
+from emole.evaluation import security
 from emole.pipeline import catalog, engine, llm, prompts
 from web import auth, store
 from web.limits import Limiter
@@ -45,7 +50,7 @@ SAMPLES_FILE = STATIC / "samples.json"
 PLOTLY_JS = Path(plotly.__file__).resolve().parent / "package_data" / "plotly.min.js"
 SAMPLE_GROUPS = ("M", "O", "L", "É", "How she behaves")
 SAMPLE_KINDS = ("Ranking", "Trend", "Compare", "Group", "Cross-industry", "Guardrail")
-OPEN_API = ("/api/session", "/api/login", "/api/logout")     # work without a sign-in
+OPEN_API = ("/api/session", "/api/login", "/api/logout", "/api/site", "/api/credits")  # no sign-in needed
 CACHE_KINDS = ("text", "chart", "no_data", "chat", "unknown_name")
 
 # The browser may load files only from this site. Scripts: this site's files only, never
@@ -169,6 +174,70 @@ def shape(out: dict) -> dict:
             "seconds": out.get("seconds")}
 
 
+def lan_address() -> str:
+    """This computer's address on the local network, for the start message. Nothing is sent:
+    'connecting' a UDP socket only asks the system which network card it would use."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            return s.getsockname()[0]
+    except OSError:
+        return ""
+
+
+def ready_message(mode: str) -> str:
+    port = config.WEB_PORT
+    lines = [f"\nEmolé ({mode} mode) is ready."]
+    if config.WEB_HOST in ("0.0.0.0", "::"):
+        lines.append(f"  On this computer:            http://127.0.0.1:{port}")
+        here = lan_address()
+        if here and not here.startswith("127."):
+            lines.append(f"  From others on your network: http://{here}:{port}  (docs/TEAM_SETUP.md)")
+    else:
+        lines.append(f"  Open http://{config.WEB_HOST}:{port}")
+    return "\n".join(lines) + "\n"
+
+
+def site_facts() -> dict:
+    """The figures the landing page shows, read from the evidence, never typed in (E-122).
+    A missing file shows as None, and the page then leaves that tile out."""
+    facts = {"attacks": None, "accuracy": None}
+    try:
+        facts["attacks"] = len(security.load_cases())
+    except Exception:
+        pass
+    try:
+        results = [json.loads(line) for line in
+                   (config.SITE_ACCURACY_RUN / "results.jsonl").read_text(encoding="utf-8").splitlines()
+                   if line.strip()]
+        meta = json.loads((config.SITE_ACCURACY_RUN / "summary.json").read_text(encoding="utf-8"))
+        facts["accuracy"] = {"passed": sum(1 for r in results if r.get("ok")), "total": len(results),
+                             "model": meta.get("model", ""), "date": str(meta.get("finished", ""))[:10]}
+    except Exception:
+        pass
+    return facts
+
+
+def credits_list() -> list:
+    """One line of credit per measure, from data/sources.yaml (who made it, where Emolé got it,
+    the download day, the licence), in the citation form of docs/DATA.md section 9."""
+    from emole.pipeline.columns import COLUMNS
+    try:
+        built = json.loads((config.PROCESSED_DIR / "build_info.json").read_text(encoding="utf-8"))
+        downloaded = {k: v.get("download_date", "") for k, v in built.get("sources", {}).items()}
+    except Exception:
+        downloaded = {}
+    out = []
+    for c in sources.load_sources():
+        label = COLUMNS.get(c["column"], {}).get("label", c["column"])
+        out.append({"letter": c["letter"], "label": label[0].upper() + label[1:],
+                    "producer": c["producer"], "licence": c["licence"],
+                    "via": "Our World in Data" if c["source"] == "owid" else "World Bank",
+                    "downloaded": downloaded.get(c["column"], ""), "url": sources.source_url(c)})
+    return out
+
+
 # ---------------------------------------------------------------------------
 # THE APP
 # ---------------------------------------------------------------------------
@@ -203,7 +272,7 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
         if warm_up and config.LLM_WARM_UP:
             llm.warm_up()
         if announce:
-            print(f"\nEmolé ({mode} mode) is ready: http://{config.WEB_HOST}:{config.WEB_PORT}\n")
+            print(ready_message(mode))
         yield
 
     app = FastAPI(title="Emolé", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -292,7 +361,11 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
     # ------------------------------------------------------------------ pages
     @app.get("/")
     def home():
-        return RedirectResponse("/app")                  # the landing page arrives in Step 4, group 2
+        return FileResponse(STATIC / "landing.html")      # the same page in every mode
+
+    @app.get("/credits")
+    def credits_page():
+        return FileResponse(STATIC / "credits.html")
 
     @app.get("/app")
     def chat_page(request: Request):
@@ -355,6 +428,22 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
             visitor = request.session.setdefault("visitor", secrets.token_urlsafe(16))
             body["usage"] = limiter.status(visitor, client_ip(request))
         return body
+
+    # ------------------------------------------------------------------ the landing page's facts
+    facts = site_facts()
+
+    @app.get("/api/site")
+    def site():
+        """Everything the landing page fills in: open in every mode, no secrets, no user data."""
+        landing = [{"index": i, "text": s["text"], "group": s["group"], "kind": s["kind"]}
+                   for i, s in enumerate(samples) if s.get("landing")]
+        return {"mode": mode, "login_needed": login_needed, "daily_limit": limiter.daily_limit,
+                "coverage": coverage_line(), "links": links() | {"github": config.GITHUB_URL},
+                "attacks": facts["attacks"], "accuracy": facts["accuracy"], "landing_samples": landing}
+
+    @app.get("/api/credits")
+    def get_credits():
+        return {"credits": credits_list()}
 
     # ------------------------------------------------------------------ data about the data
     @app.get("/api/samples")
@@ -431,12 +520,14 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
         if not question:
             raise HTTPException(400, "Please type a question.")
         history = store.question_history(chat_id)
-        user_msg = store.add_message(chat_id, "user", {"text": question}, kind="question")
-        if chat["title"] == store.NEW_CHAT_TITLE:
-            store.rename_chat(user_of(request), chat_id, store.title_from_question(question))
+        # Answer first, then save the question and its answer together, so a chat never keeps
+        # a question with no answer (if the server stops mid-answer, neither is kept).
         payload, _ = answer(question, history)
+        user_msg = store.add_message(chat_id, "user", {"text": question}, kind="question")
         bot_msg = store.add_message(chat_id, "assistant", payload, resolved=payload["resolved"],
                                     kind=payload["kind"])
+        if chat["title"] == store.NEW_CHAT_TITLE:
+            store.rename_chat(user_of(request), chat_id, store.title_from_question(question))
         return {"user": user_msg, "assistant": bot_msg,
                 "title": store.get_chat(user_of(request), chat_id)["title"]}
 

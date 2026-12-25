@@ -290,6 +290,15 @@ LIMIT_TZ = os.environ.get("EMOLE_LIMIT_TZ", "America/Los_Angeles")   # when "a d
 CLIENT_IP_HEADER = os.environ.get("EMOLE_CLIENT_IP_HEADER", "").strip().lower()
 PROXY_HOPS = _env_int("EMOLE_PROXY_HOPS", 1)
 
-# Links on the "demo is full today" card. The demo video arrives in Step 6.
+# Links on the "demo is full today" card and the landing page. The demo video arrives in
+# Step 6; until then the landing page says it is coming (any address starting "/#").
 DEMO_VIDEO_URL = os.environ.get("EMOLE_DEMO_VIDEO_URL", "/#demo")
 LOCAL_SETUP_URL = "https://github.com/Dee-ui/emole#run-it"
+GITHUB_URL = "https://github.com/Dee-ui/emole"
+
+# The landing page's "Built to be tested" band reads its figures from the evidence itself
+# (decision E-122: no typed-in numbers). Accuracy: the lead model's full Step 3 run on the
+# 77 test questions, as recorded in docs/EVALUATION.md. Attacks: the number of cases in the
+# injection suite, which CI runs on every push and which must all be blocked.
+SITE_ACCURACY_RUN = PROJECT_ROOT / "docs" / "evidence" / "step3" / "eval" / \
+    "gemini_gemini-3.5-flash-lite__20261212_073106"

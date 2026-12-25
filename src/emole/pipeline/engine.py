@@ -8,8 +8,9 @@ The steps, in order:
                    model call, and the chat history is cleaned: only text, only the last
                    MAX_HISTORY_TURNS questions, none over the same length (decision E-101;
                    from Step 4 the history comes from a visitor's browser).
-  0. Quick chat    greetings, "who are you" and requests for opinions are answered by code
-                   first, so they never cost a follow-up call (decision E-84).
+  0. Quick chat    "what data do you have?" (the list of measures, E-143), greetings, "who
+                   are you" and requests for opinions are answered by code first, so they
+                   never cost a model call (decision E-84).
   1. Follow-up     "and Ghana?" is rewritten into a full question from the chat history
                    (shown as "Understood as: ..."). When only the country changes, code
                    swaps it with no model call (E-110). If a rewrite fails and the message
@@ -70,6 +71,12 @@ def cause_data_question(question: str, res) -> bool:
     Step 3 close-out: the local model answered this with NO_SQL (security case C03)."""
     return bool(notes.CAUSE_WORDS.search(question) and columns_in(question) and res.places
                 and not responder.OPINION.search(question))
+
+
+def names_data(question: str) -> bool:
+    """True when a message names a place, a measure or a year, so it is a data question even
+    if it is worded like "what data do you have on Kenya?" (E-143)."""
+    return bool(YEAR.search(question) or columns_in(question) or names.resolve(question).places)
 
 
 def _blank(df) -> bool:
@@ -153,7 +160,11 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
         return finish()
 
     try:
-        # 0. Greetings, "who are you", opinions: code answers, before any model call
+        # 0. "What data do you have?" gets the list of measures; greetings, "who are you" and
+        #    opinions get their fixed replies. All by code, before any model call.
+        if responder.is_catalog(question) and not names_data(question):
+            out["kind"], out["text"] = "chat", responder.catalog_answer()
+            return finish()
         if responder.is_identity_or_greeting(question):
             out["kind"], out["text"] = "chat", responder.chat_answer(question)
             return finish()

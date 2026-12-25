@@ -280,3 +280,78 @@ def test_local_mode_works_without_a_sign_in(site, stand_in):
     chat = client.post("/api/chats").json()
     r = client.post(f"/api/chats/{chat['id']}/ask", json={"question": NIGERIA_2023})
     assert r.status_code == 200 and client.post("/api/ask", json={"question": "x"}).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Step 4 group 2: the pages, their facts, and the fixes asked for on 25 Dec 2026
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("mode", ["public", "local", "team"])
+def test_the_landing_and_credits_pages_open_in_every_mode(site, mode):
+    client, _, _ = site(mode)
+    for path in ("/", "/credits"):
+        r = client.get(path)
+        assert r.status_code == 200 and "Emolé" in r.text, path
+    site_facts = client.get("/api/site")                   # open even in team mode
+    assert site_facts.status_code == 200 and site_facts.json()["mode"] == mode
+    assert client.get("/api/credits").status_code == 200
+
+
+def test_the_landing_facts_come_from_the_evidence(site):
+    """Decision E-122: no figure typed into the page. These are the numbers the owner agreed
+    on 24 Dec 2026: 50 of 50 attacks, 75 of 77 on the lead model's first full run."""
+    client, limiter, _ = site("public")
+    body = client.get("/api/site").json()
+    assert body["daily_limit"] == limiter.daily_limit
+    assert body["attacks"] == 50
+    assert body["accuracy"]["passed"] == 75 and body["accuracy"]["total"] == 77
+    assert body["accuracy"]["model"] == "gemini:gemini-3.5-flash-lite"
+    landing = body["landing_samples"]
+    samples = client.get("/api/samples").json()["samples"]
+    assert len(landing) == 3 and all(samples[s["index"]]["text"] == s["text"] for s in landing)
+    assert body["links"]["github"].startswith("https://github.com/")
+
+
+def test_every_measure_has_a_credit_with_its_licence(site):
+    client, _, _ = site("public")
+    credits = client.get("/api/credits").json()["credits"]
+    assert len(credits) == 17
+    for c in credits:
+        assert c["producer"] and "CC BY" in c["licence"] and c["url"].startswith("https://")
+        assert c["via"] in ("Our World in Data", "World Bank") and c["downloaded"][:2] == "20"
+
+
+def test_what_data_do_you_have_is_free_and_lists_every_measure(site, stand_in):
+    client, _, clock = site("public")
+    r = ask(client, clock, "What information records do you currently have?")
+    body = r.json()
+    assert body["answer"]["kind"] == "chat" and body["usage"]["remaining"] == 10   # no question used
+    lines = body["answer"]["sentence"].splitlines()
+    assert sum(1 for line in lines if line.startswith("- ")) == 17
+    assert {"Movement (M)", "Output (O)", "Life (L)", "Energy (É)"} <= set(lines)
+    assert stand_in.calls == []                                  # no model call at all
+
+
+def test_a_chat_keeps_a_question_only_with_its_answer(site, stand_in, monkeypatch):
+    """25 Dec 2026: the owner saw a saved question with no answer. The question is now saved
+    together with its answer, so if the server stops mid-answer neither is kept."""
+    client, _, _ = site("local")
+    chat = client.post("/api/chats").json()
+
+    class ServerStopped(BaseException):              # not an Exception, so nothing catches it
+        pass
+
+    def server_stops(*args, **kwargs):
+        raise ServerStopped("the server was stopped mid-answer")
+    monkeypatch.setattr(web_app.engine, "ask", server_stops)
+    with pytest.raises((ServerStopped, BaseExceptionGroup)):     # the server may wrap it
+        client.post(f"/api/chats/{chat['id']}/ask", json={"question": NIGERIA_2023})
+    assert client.get(f"/api/chats/{chat['id']}/messages").json() == []
+
+
+def test_the_start_message_gives_the_network_address_for_a_team(monkeypatch):
+    monkeypatch.setattr(config, "WEB_HOST", "127.0.0.1")
+    assert "http://127.0.0.1:" in web_app.ready_message("local")
+    monkeypatch.setattr(config, "WEB_HOST", "0.0.0.0")
+    monkeypatch.setattr(web_app, "lan_address", lambda: "192.168.1.20")
+    text = web_app.ready_message("team")
+    assert "http://127.0.0.1:" in text and "http://192.168.1.20:" in text and "TEAM_SETUP" in text

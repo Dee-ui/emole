@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emolé: expert on Movement, Output, Life and Energy</title>
+  <meta name="description" content="Ask about any country's economy, energy, internet, air travel and health. Exact figures from public data: the database works them out, code checks them, she explains them.">
+  <link rel="icon" href="/static/img/earth/earth_mark_96.png" type="image/png">
+  <link rel="preload" href="/static/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/fonts.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/landing.css">
+</head>
+<body class="landing-page">
+  <a class="skip-link" href="#main">Skip to the content</a>
+
+  <header class="hero" id="top">
+    <div class="stars" aria-hidden="true"></div>
+    <div class="glow gold hero-glow-1" aria-hidden="true"></div>
+    <div class="glow sage hero-glow-2" aria-hidden="true"></div>
+    <div class="glow gold hero-glow-3" aria-hidden="true"></div>
+
+    <nav class="nav" aria-label="Main">
+      <a class="nav-brand" href="#top"><img src="/static/img/earth/earth_mark_96.png" alt="" width="36" height="36"><span>Emolé</span></a>
+      <div class="nav-links">
+        <a href="#how">How it works</a>
+        <a href="#modes">Ways to run her</a>
+        <a href="/credits">Data and credits</a>
+        <a href="https://github.com/Dee-ui/emole" data-link="github">GitHub</a>
+      </div>
+      <a class="nav-cta" href="/app">Ask Emolé</a>
+    </nav>
+
+    <div class="hero-body">
+      <div class="hero-copy">
+        <span class="eyebrow-pill">Public data, exact answers</span>
+        <h1>I’m Emolé, an expert on <span class="gold">Movement, Output, Life and Energy.</span></h1>
+        <p class="say-it">Say it <b>ee-maw-leh</b></p>
+        <p class="hero-lead">Ask about any country’s economy, energy, internet, air travel and health. She writes one read-only database query, the database works out every number, and code checks each figure before you see it.</p>
+        <div class="hero-actions">
+          <a class="btn-gold big" href="/app">Ask your first question</a>
+          <a class="btn-line big" href="/#demo" id="demoBtn" data-link="demo_video">Watch the demo</a>
+        </div>
+        <p class="hero-note" id="heroNote"></p>
+      </div>
+
+      <div class="hero-orb" aria-hidden="true">
+        <div class="orb-ring"></div>
+        <div class="orb-air"></div>
+        <div class="orb-wrap hero-orb-wrap" id="heroOrb">
+          <img class="orb-still" id="heroStill" src="/static/img/earth/earth_still_512.webp" alt="" width="512" height="512">
+          <canvas class="orb-canvas" id="heroCanvas"></canvas>
+          <div class="orb-sun" id="heroSun"><i></i></div>
+        </div>
+        <div class="glass glass-ask">
+          <span class="glass-label">You</span>
+          Which African countries grew GDP fastest but still have under 60% electricity access?
+        </div>
+        <div class="glass glass-check">
+          <span class="glass-label gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Number check passed</span>
+          Every figure in the answer was found in the query result.
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="section" id="how" aria-labelledby="lettersTitle">
+      <p class="eyebrow">Her name, letter by letter, and the one question behind it</p>
+      <h2 class="title" id="lettersTitle">What does a country’s money turn into?</h2>
+      <p class="lead">A country earns money. Money buys power. Power makes connection possible, and connection plus money moves people and goods. All of it shows up in how long and how well people live.</p>
+      <div class="letters">
+        <div class="letter-card dark">
+          <div class="big-letter">E</div>
+          <h3>Expert on</h3>
+          <p>Exact figures from public data: the database works them out, code checks them, she explains them.</p>
+        </div>
+        <div class="letter-card">
+          <div class="big-letter">M</div>
+          <h3>Movement</h3>
+          <p>Air passengers, departures and cargo, internet users, mobile subscriptions</p>
+        </div>
+        <div class="letter-card">
+          <div class="big-letter">O</div>
+          <h3>Output</h3>
+          <p>GDP per person, GDP growth, inflation, unemployment</p>
+        </div>
+        <div class="letter-card">
+          <div class="big-letter">L</div>
+          <h3>Life</h3>
+          <p>Life expectancy, under-5 deaths, health spending per person, urban share, population</p>
+        </div>
+        <div class="letter-card">
+          <div class="big-letter">É</div>
+          <h3>Energy</h3>
+          <p>Electricity access, renewable share of electricity, CO2 per person</p>
+        </div>
+      </div>
+      <p class="under-note">Every country, every year, all four side by side. She reports how the numbers moved together, never that one caused another.</p>
+    </section>
+
+    <section class="section narrow-top" aria-labelledby="tryTitle">
+      <h2 class="title left" id="tryTitle">Try asking</h2>
+      <div class="try-list" id="tryList"></div>
+      <p class="try-note hidden" id="tryNote"></p>
+    </section>
+
+    <section class="section" aria-labelledby="stepsTitle">
+      <h2 class="title" id="stepsTitle">How she answers</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <h3>You ask</h3>
+          <p>Type the way you would ask a friend. Follow-ups like “and Ghana?” work too.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h3>She writes one safe query</h3>
+          <p>One read-only SQL query. Code checks the maths, the years and the regions before it runs.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h3>You get checked numbers</h3>
+          <p>A clear sentence, a chart when it helps, and the SQL if you want to see the working.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="modes" aria-labelledby="modesTitle">
+      <h2 class="title" id="modesTitle">One build, three ways to run her</h2>
+      <p class="lead">The same front door answers every question, so the scores below are what every user gets.</p>
+      <div class="modes">
+        <div class="mode-card">
+          <span class="mode-tag">Public</span>
+          <h3>The open demo</h3>
+          <p>Anyone on the internet, no sign-up, with a daily limit so the free quota lasts.</p>
+          <ul><li>Free hosted models, with fallback</li><li>No chats kept on the server</li><li>A daily question limit for fairness</li></ul>
+        </div>
+        <div class="mode-card">
+          <span class="mode-tag">Local</span>
+          <h3>On your own laptop</h3>
+          <p>One person, one machine, nothing leaves it. Works with no internet once set up.</p>
+          <ul><li>Ollama, Qwen 2.5 7B</li><li>Chats saved on your machine</li><li>No limits</li></ul>
+        </div>
+        <div class="mode-card">
+          <span class="mode-tag">Team</span>
+          <h3>Inside an organisation</h3>
+          <p>Runs inside your own network, with sign-in and roles for admins and users.</p>
+          <ul><li>Your choice of model</li><li>Sign-in with lock-out after wrong tries</li><li>Chats saved per user</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="band-wrap" aria-labelledby="bandTitle">
+      <div class="band">
+        <div class="band-copy">
+          <h2 id="bandTitle">Built to be tested, and attacked</h2>
+          <p>Strangers type into her, so every defence is real and checked on every code change.</p>
+        </div>
+        <div class="band-tiles">
+          <div class="tile hidden" id="tileAttacks"><b class="tile-num" id="attacksNum"></b><span>attacks blocked, from the engine to the web page, checked on every push</span></div>
+          <div class="tile hidden" id="tileAccuracy"><b class="tile-num" id="accuracyNum"></b><span id="accuracyText"></span></div>
+          <div class="tile"><b class="tile-head">Read-only data</b><span>One query at a time, no file or internet access</span></div>
+          <div class="tile"><b class="tile-head">No made-up numbers</b><span>A figure not in the result never reaches you</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section about" id="about" aria-labelledby="nameTitle">
+      <div class="about-copy">
+        <p class="eyebrow left">About her name</p>
+        <h2 id="nameTitle">Inspired by <span class="yoruba" lang="yo">ìmọ́lẹ̀</span>, the Yoruba word for light</h2>
+        <p>She brings light to the numbers, and her letters spell what she knows: <b>E</b>xpert on <b>M</b>ovement, <b>O</b>utput, <b>L</b>ife and <b>E</b>nergy. Her name is said <b>ee-maw-leh</b>.</p>
+      </div>
+      <div class="credits-card" id="credits">
+        <h3>Data and credits</h3>
+        <p>Our World in Data and the World Bank’s World Development Indicators, both CC BY 4.0. The Earth is drawn in code from Natural Earth map shapes (public domain). Aviation figures count airlines registered in each country, not traffic at its airports.</p>
+        <p>Public mode uses free hosted models; questions may be read to improve those services. Public data only.</p>
+        <p><a href="/credits">Every source, licence and font</a></p>
+      </div>
+    </section>
+
+    <section class="section demo-note" id="demo" aria-labelledby="demoTitle">
+      <h2 class="visually-hidden" id="demoTitle">The demo video</h2>
+      <p id="demoText">The demo video is on its way. Until then, the quickest tour is to <a href="/app">ask her a question</a>.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>Built by Dauda Agbonoga</span>
+      <a href="https://github.com/Dee-ui">GitHub</a>
+      <a href="https://www.linkedin.com/in/dauda-agbonoga/">LinkedIn</a>
+      <a href="https://x.com/iam_the_Dee_ui">X</a>
+      <span class="footer-end">Emolé, expert on Movement, Output, Life and Energy</span>
+    </div>
+  </footer>
+
+  <script src="/static/js/orb.js"></script>
+  <script src="/static/js/landing.js"></script>
+</body>
+</html>

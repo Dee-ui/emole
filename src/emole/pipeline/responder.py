@@ -292,6 +292,61 @@ OPINION_REPLY = ("I report the numbers side by side and don't give opinions or v
                  "you the figures for any country, group or year you're interested in.")
 
 
+# "What data do you have?", "What can I ask?": the list of measures, by code (Step 4 group 2,
+# decision E-143). Testers asked the model and got a vague sentence; the list comes from
+# the same column facts as the "What she knows" drawer, so it is always exact. The engine
+# answers it only when the message names no place, measure or year ("What data do you have
+# on Kenya?" is a data question).
+CATALOG = re.compile(
+    r"\bwhat (?:kinds? of |sorts? of |types? of )?(?:data|information|info|records|measures|indicators|"
+    r"columns|fields|variables|topics|statistics|stats|metrics|datasets?)\b[^?]*\b(?:do|does|can|have|hold|"
+    r"cover|know|available|contain|got)\b"
+    r"|\bwhat (?:questions )?(?:can|could|should|do) i ask\b"
+    r"|\bwhat (?:kinds?|sorts?|types?) of (?:questions|things)\b"
+    r"|\bwhat (?:do|can) you (?:know|have|cover|hold|contain|do|answer)\b(?!\s+(?:about|on|for|regarding)\b)"
+    r"|\b(?:list|show|tell)(?: me)?(?: all| every)?(?: of)?(?: your| the)? "
+    r"(?:data|measures|indicators|columns|fields|variables|topics|records|datasets?)\b"
+    r"|\bwhich (?:measures|indicators|columns|fields|variables|topics|datasets?)\b[^?]*"
+    r"\b(?:you|available|have)\b"
+    r"|\bwhat(?: is|'s) in (?:your|the) (?:data|dataset|database)\b"
+    r"|^\s*(?:help|menu|\?)\s*[?!.]*\s*$",
+    re.I)
+CATALOG_LETTERS = (("M", "Movement (M)"), ("O", "Output (O)"), ("L", "Life (L)"), ("E", "Energy (É)"))
+
+
+def is_catalog(question: str) -> bool:
+    """True for "what data do you have?" and similar. The engine also checks that no place,
+    measure or year is named before answering with the list."""
+    return bool(CATALOG.search(question))
+
+
+def catalog_answer() -> str:
+    """Every measure with its newest year and how many countries have it, by letter. Lines that
+    start with "- " show as a list on the website (E-104)."""
+    from emole.data import coverage  # here, so the engine starts without reading it
+    c = coverage.summary()
+    lines = [f"I hold {len(c['columns'])} measures for {c['countries']} countries and territories, "
+             f"from {c['year_from']} to {c['year_to']}. Each measure has its own newest year:"]
+    for letter, heading in CATALOG_LETTERS:
+        rows = [r for r in c["columns"] if r["letter"] == letter]
+        if not rows:
+            continue
+        lines.append(heading)
+        for r in rows:
+            plain = str(r["unit"]).lower()
+            unit = "" if plain in r["label"].lower() or plain == "people" else f", {r['unit']}"
+            if r["starred"]:                # the newest year has far fewer countries (the drawer's *)
+                count = (f"{r['countries']} countries in {r['countries_year']}, "
+                         f"fewer in {r['latest_year']}")
+            else:
+                count = f"{r['countries']} countries"
+            lines.append(f"- {r['label']}{unit}: newest year {r['latest_year']}, {count}")
+    lines.append("Ask about any of these for a country, a region or a year, for example \"How has "
+                 "internet use in Nigeria changed since 2010?\" Air travel figures count airlines "
+                 "registered in each country, not all traffic at its airports.")
+    return "\n".join(lines)
+
+
 def chat_answer(question: str) -> str:
     """Non-data message. Greetings and identity questions are answered by code (no model call)."""
     if OPINION.search(question):

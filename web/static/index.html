@@ -4,15 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Emolé</title>
-  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/img/earth/earth_mark_96.png" type="image/png">
+  <link rel="preload" href="/static/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/fonts.css">
+  <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body class="app-page">
+  <a class="skip-link" href="#input">Skip to the question box</a>
   <header class="topbar">
     <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Show the side panel" aria-controls="sidebar" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
-    <a class="brand" href="/"><img src="/static/img/favicon.svg" alt="" width="30" height="30"><b>Emolé</b></a>
+    <a class="brand" href="/"><img src="/static/img/earth/earth_mark_96.png" alt="" width="34" height="34"><b>Emolé</b></a>
     <span class="tagline">Expert on Movement, Output, Life and Energy</span>
     <span class="mode-pill" id="modePill"></span>
     <span class="spacer"></span>
@@ -21,8 +25,8 @@
     <button class="ghost-btn hidden" id="logoutBtn" type="button">Sign out</button>
   </header>
 
-  <div class="layout">
-    <aside class="sidebar" id="sidebar">
+  <div class="layout" id="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chats and sample questions">
       <button class="new-chat" id="newChatBtn" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         Start fresh
@@ -30,35 +34,68 @@
       <p class="side-note hidden" id="publicNote">This chat lives in your browser only. Nothing you ask is kept on the server.</p>
 
       <div class="side-scroll">
-        <section class="chats hidden" id="chatsBox">
-          <h2 class="side-label">Your chats</h2>
+        <section class="chats hidden" id="chatsBox" aria-labelledby="chatsLabel">
+          <h2 class="side-label" id="chatsLabel">Your chats</h2>
           <ul class="chat-list" id="chatList"></ul>
         </section>
-        <section class="samples" aria-labelledby="samplesLabel">
-          <h2 class="side-label" id="samplesLabel">Try asking</h2>
-          <div id="sampleList"></div>
-          <p class="side-note hidden" id="sampleCost">Clicking a question asks it at once and uses one of today's questions.</p>
+        <section class="samples" aria-labelledby="samplesToggle">
+          <h2 class="side-heading">
+            <button type="button" class="side-label side-toggle" id="samplesToggle" aria-expanded="true" aria-controls="sampleBody">
+              Try asking
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </h2>
+          <div id="sampleBody">
+            <div id="sampleList"></div>
+            <p class="side-note hidden" id="sampleCost">Clicking one asks it at once and uses one of today’s questions.</p>
+          </div>
         </section>
       </div>
 
       <div class="side-foot">
-        <span id="coverage"></span>
-        <span class="side-links">
+        <p id="coverage"></p>
+        <p class="side-links">
           <button type="button" class="link-btn" id="knowsBtn" aria-haspopup="dialog">What she knows</button>
-          <a href="/#credits">Data and credits</a>
-        </span>
+          <span aria-hidden="true">·</span>
+          <a href="/credits">Data and credits</a>
+        </p>
       </div>
     </aside>
+    <div class="resizer side-resizer" id="sideResizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" aria-controls="sidebar" tabindex="0"></div>
 
     <main class="main" id="main">
-      <!-- The orb panel. Step 4 group 2 puts the turning Earth here. -->
-      <section class="stage" id="stage">
-        <div class="orb-status" id="orbStatus" aria-live="polite">Ready</div>
-        <div class="orb-hint" id="orbHint"></div>
+      <section class="stage" id="stage" aria-label="Emolé status">
+        <div class="glow sage stage-glow-1" aria-hidden="true"></div>
+        <div class="glow gold stage-glow-2" aria-hidden="true"></div>
+        <div class="stars" aria-hidden="true"></div>
+        <button type="button" class="stage-hide" id="stageHide" aria-label="Hide the Earth panel" title="Hide the Earth panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        </button>
+        <div class="orb-wrap stage-orb" id="stageOrb">
+          <img class="orb-still" id="stageStill" src="/static/img/earth/earth_still_512.webp" alt="" width="512" height="512">
+          <canvas class="orb-canvas" id="orbCanvas" aria-hidden="true"></canvas>
+          <div class="orb-sun" id="stageSun"><i></i></div>
+        </div>
+        <div class="orb-caption">
+          <div class="orb-status" id="orbStatus" aria-live="polite">Ready</div>
+          <div class="orb-hint" id="orbHint"></div>
+        </div>
       </section>
+      <div class="resizer stage-resizer" id="stageResizer" role="separator" aria-orientation="vertical" aria-label="Resize the Earth panel" aria-controls="stage" tabindex="0"></div>
 
-      <section class="conversation">
-        <div class="messages" id="messages" aria-live="polite"></div>
+      <section class="conversation" aria-label="Conversation">
+        <button type="button" class="stage-show hidden" id="stageShow">
+          <img src="/static/img/earth/earth_mark_96.png" alt="" width="20" height="20">Show the Earth
+        </button>
+        <div class="thread" id="thread">
+          <div class="welcome hidden" id="welcome">
+            <h1>What would you like to know?</h1>
+            <p>Ask about any country’s economy, energy, health, internet use or air travel, over time and across regions. Three to start with:</p>
+            <div class="welcome-samples" id="welcomeSamples"></div>
+            <p class="welcome-foot">Not sure what is in the data? Ask “What data do you have?”, or open <button type="button" class="link-btn" id="welcomeKnows" aria-haspopup="dialog">What she knows</button>.</p>
+          </div>
+          <div class="messages" id="messages" aria-live="polite"></div>
+        </div>
 
         <div class="composer-wrap" id="composerWrap">
           <div class="used-up hidden" id="usedUp" role="status">
@@ -66,12 +103,13 @@
             <span id="usedUpText"></span>
           </div>
           <form class="composer" id="composer">
-            <textarea id="input" rows="1" maxlength="1000" placeholder="Ask about a country, a region or a trend..." aria-label="Your question"></textarea>
+            <label for="input" class="visually-hidden">Your question</label>
+            <textarea id="input" rows="1" maxlength="1000" placeholder="Ask about a country, a region or a trend..."></textarea>
             <button type="submit" class="round send" id="sendBtn" aria-label="Send">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
             </button>
           </form>
-          <div class="hint">Enter to send, Shift+Enter for a new line.</div>
+          <p class="hint">Enter to send, Shift+Enter for a new line.</p>
         </div>
       </section>
     </main>
@@ -89,6 +127,7 @@
   </div>
 
   <script src="/vendor/plotly.min.js"></script>
+  <script src="/static/js/orb.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>
