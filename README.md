@@ -11,9 +11,8 @@ SQL query, the database computes every number, and code checks every number in h
 against the database result.
 
 > **Work in progress: Steps 1 to 3 of 6 are done** (data, engine, evaluation and safety),
-> and Step 4 (the website, the voice and the Earth orb) is being built in three parts: the
-> website and its look are in, her voice comes next. The live demo and the video come in
-> Steps 5 and 6.
+> and Step 4 (the website, the voice and the Earth orb) is in its final checks. The live
+> demo and the video come in Steps 5 and 6.
 
 ## What is here so far
 
@@ -55,10 +54,18 @@ against the database result.
 
 - **The website** (Step 4): a landing page, the chat page with a turning Earth drawn in
   code from public-domain map shapes (one turn every 16 seconds, Africa catching the light),
-  saved chats, a "What she knows" panel, and a credits page. One build runs three ways:
+  saved chats, a "What she knows" panel, a credits page, and her voice (she listens and
+  speaks; her name always said "ee-maw-leh"). One build runs three ways:
   `local`, `team` and `public`. The look: [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## Run it
+
+**On Windows, the easy way:** download the project (the green "Code" button, then
+"Download ZIP"), unzip it, and double-click `setup_windows.bat`. It installs everything for
+local mode, step by step, and puts an "Emolé" shortcut on your desktop. It needs Python 3.11
+and the Ollama app (it tells you where to get them).
+
+**By hand** (any system):
 
 ```
 python -m venv .venv
@@ -77,6 +84,11 @@ daily limits explained in [`docs/LIMITS.md`](docs/LIMITS.md)).
 
 Running it for a team on an office network, and how a teammate joins:
 [`docs/TEAM_SETUP.md`](docs/TEAM_SETUP.md).
+
+**Her voice on your own computer** (optional, local and team modes): `pip install -r
+requirements-voice.txt`, then `python scripts/download_models.py` (about 830 MB, once). She
+then listens with Whisper and speaks with Kokoro, with no internet. Without them, and always
+on the public demo, she uses your browser's own speech.
 
 ## Data credits
 

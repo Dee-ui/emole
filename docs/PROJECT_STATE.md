@@ -1,6 +1,6 @@
 # PROJECT_STATE.md
 
-**Last updated:** 25 December 2026, Step 4 group 2 of 3 delivered (guide `docs/steps/step4_group2.md`). The owner ran group 1 on his laptop in all three modes and pushed it. Group 2 brings the approved look: the landing page, the chat page, the sign-in and credits pages, self-hosted fonts, the charts in the garden palette, and the live Earth orb, drawn in code from Natural Earth shapes and turning once every **16 seconds**. It also adds what the owner asked for on 25 Dec: "What data do you have?" answered by code with every measure (E-143); sample questions that fold away by group, resizable and hideable panels, and the reset time in the visitor's own clock (E-144); a guide for running Emolé on an office network and joining a team (`docs/TEAM_SETUP.md`, E-150); a chat now keeps a question only together with its answer (E-148). The local-mode installer is planned for group 3 (E-146). 403 offline tests pass; the suite still blocks **50 of 50**. Next: group 3 (her voice and name, samples approved, checklist, merge, tag `v0.4.0-step4`).
+**Last updated:** 25 December 2026, Step 4 group 3 of 3 delivered (guide `docs/steps/step4_group3.md`). The owner ran group 2 on his laptop in all three modes, joined team mode from his phone over the office network, and pushed it (`290bc35`, `5582f73`). Group 3 gives Emolé her voice: on your own computer she listens with Whisper and speaks with Kokoro, with no internet; on the public demo the browser does both, free for the server. Her name is always said "ee-maw-leh": Kokoro gets the exact sounds, browser voices a respelling, and a recorded introduction plays on every site (E-155 to E-160). The owner's two screenshots led to two fixes: a result over the years is now described by code from all its rows, so no sentence can say "the data is not included" or stop at 1984 (E-154), and the chart now follows its box when panels are resized (E-161). Also: the one-double-click Windows setup for local mode (E-146), `scripts/try_samples.py` for approving the samples, and the browser checklist (`docs/CHECKLIST.md`). 421 offline tests pass; the suite still blocks **50 of 50**. Next: the owner's listening checks and sample approval (Q-30, Q-23), a short close-out that records them, then the merge and the tag `v0.4.0-step4`.
 **Project:** Emolé ("Immy"), an expert on Movement, Output, Life and Energy
 **Repository:** https://github.com/Dee-ui/emole (public)
 **Local path:** `C:\Users\Dauda Agbonoga\Documents\Projects\Project Emole`
@@ -93,6 +93,16 @@ have?", she now lists all 17 measures with their newest year and country count, 
 free of quota. Fonts are served by the site itself, from a download script that checks
 every file's fingerprint.
 
+**Step 4 group 3 headline:** Emolé speaks and listens. On the owner's laptop she hears
+with Whisper and answers with Kokoro, a female voice, both running on the computer; on
+the public demo, visitors' browsers do both, so her voice costs the server nothing. Her
+name is never guessed from its spelling: Kokoro gets approved sounds, browser voices an
+approved respelling, and her introduction is a clip recorded once. A spoken question
+shows its words and waits 3 seconds before it is sent; a touch on the Earth stops her.
+Answers over the years are now described by code from every row (the owner's screenshots
+had caught two wrong model sentences), and a non-technical person can install local mode
+with one double-click.
+
 ---
 
 ## 2. Why this data
@@ -113,7 +123,7 @@ numbers side by side and never claims that one caused another.
 | 1 | Foundations and data: repo, sources, build, coverage, data dictionary, tests | **Complete.** `v0.1.0-step1` and close-out `v0.1.1-step1` merged and tagged |
 | 2 | Port the engine: SQL pipeline, checks, provider chain (Ollama, Groq, Gemini) | **Complete.** `v0.2.0-step2` and the close-out `v0.2.1-step2` merged and tagged |
 | 3 | Evaluation and safety: test set, providers compared, injection suite, threat model, CI | **Complete.** PR #5 and the close-out PR #6; tags `v0.3.0-step3` and `v0.3.1-step3` (24 Dec 2026) |
-| 4 | Website, voice and orb: three modes, garden look, pronunciation | **In progress, in three groups (E-130).** Group 1 (server, modes, limits, security, samples and coverage data, a working plain page): delivered 24 Dec (`step4_group1.md`), run by the owner in all three modes and pushed on 25 Dec. Group 2 (the look, the pages, the Earth orb, and the owner's 25 Dec requests): delivered 25 Dec (`step4_group2.md`). Group 3: voice and her name, the local-mode installer, the samples tried live and approved, the browser checklist, merge, tag `v0.4.0-step4` |
+| 4 | Website, voice and orb: three modes, garden look, pronunciation | **In progress, in three groups (E-130).** Group 1 (server, modes, limits, security, samples and coverage data, a working plain page): delivered 24 Dec (`step4_group1.md`), run by the owner in all three modes and pushed on 25 Dec. Group 2 (the look, the pages, the Earth orb, and the owner's 25 Dec requests): delivered 25 Dec (`step4_group2.md`), run by the owner in all three modes and pushed on 25 Dec. Group 3 (her voice and name, trend sentences by code, the local-mode installer, the samples script, the browser checklist): delivered 25 Dec (`step4_group3.md`). Left: the owner's listening checks and sample approval, a short close-out, merge, tag `v0.4.0-step4` |
 | 5 | Packaging and deployment: Docker, Render, README, `v1.0.0` | Not started |
 | 6 | Demo video, 12-month content plan, launch, earning | Not started |
 
@@ -330,6 +340,24 @@ decisions while building the approved design.
 | E-151 | **The orb shader picks the maps' blur level from the globe's own shape** (the WebGL texture-detail extension), and draws without blur levels where that extension is missing. The sun flare is a page element over the globe, as on the boards | The usual way, from neighbouring pixels, drew a dotted seam where the map's ends meet (seen in testing). A page element puts the flare on the still picture too |
 | E-152 | **Copy and controls that need her voice wait for group 3** ("Type or speak", "Hear her say her name", "Speak answers", "Listen", the microphone), so each group's pages only promise what works | A button that does nothing looks broken in front of a tester |
 | E-153 | **"Watch the demo" leads to a short note until Step 6** sets `EMOLE_DEMO_VIDEO_URL`; then it links to the video | No dead link on the landing page |
+
+### Step 4 group 3: her voice, her name and the trend sentences (25 December 2026)
+
+The owner's 25 Dec screenshots led to E-154 and E-161; E-146 was his request of the same
+day; the rest are the bundle's voice plan, built.
+
+| ID | Decision | Reason |
+|---|---|---|
+| E-154 | **A result over the years gets its sentence from code** (`pipeline/trends.py`), never from a model, when it has 3 or more years with the measures in columns: one place with one or two measures, or up to 8 places with one measure. The sentence gives the first and last year, the values, the change (points for percentages and growth rates, years for life expectancy, a percent change otherwise, "about the same" under 2% or half a point), the highest point when it falls in the middle, and for several places the highest and lowest in the last year. Every other result still goes to the sentence model with all its checks. Answers Q-14 and Q-19 | The owner's screenshots: Ollama wrote "For Nigeria, the data is not included" for a chart that showed Nigeria, and a hosted model described a 1970 to 2023 result only to 1984, because a model sees 30 rows at most. Code sees every row, and its numbers cannot be wrong. One model call fewer per such answer |
+| E-155 | **Two voices, chosen by what is installed, never by a switch to forget.** Local and team: Whisper (`faster-whisper` 1.2.1, `small.en`, int8 on the processor, with a hint of country and measure names) and Kokoro v1.0 (`kokoro-onnx` 0.6.1), both on the computer, in `requirements-voice.txt`, with `scripts/download_models.py` (Kokoro's two files checked by size and SHA-256; Whisper from its official repository). Public: the browser's own recognition and voices, a female English voice from a preference list. `EMOLE_VOICE=false` keeps the browser's way | The bundle's plan and the earlier build's pattern. On Render's free 512 MB, Whisper and Kokoro would not fit, and the browser's voice costs the server nothing. Voice packages stay optional so the main install stays light |
+| E-156 | **Her name is spoken from approved sounds.** The text is cut at every "Emolé" (or Emole, and "Emolé's"), the pieces are turned into sounds, and the name's sounds (`EMOLE_NAME_PHONEMES`, `ˈiːmɔːlɛ` until approved) go in between; Kokoro then speaks the sounds. Sounds come from misaki when installed (optional: it brings large packages), otherwise from the espeak that ships with kokoro-onnx | Any voice reading "Emolé" from its letters guesses (often "ee-MOLE"). Splicing the sounds keeps the rest of the sentence natural. Every sound symbol needed is in Kokoro's list (checked) |
+| E-157 | **What she says is a spoken version of the answer** (`web/speech_text.py`, ported): numbers as words, large numbers rounded ("about 233 million"), years read as years, short names spelled out (G D P, C O 2), percent and other symbols as words, at most 600 characters; a list or table is never read out ("The full details are on screen"). The screen keeps the exact figures | Listening to "232,679,478" or a table is useless; the screen is the record |
+| E-158 | **Her introduction is a recorded clip** (`web/static/audio/emole_intro.wav`, about 180 KB), made once with Kokoro and the approved voice and sounds by `scripts/make_intro_audio.py`, committed by the owner. "Hear her say her name" (landing) and "Hear her intro" (chat) play it, and a spoken "who are you" answer starts with it. Both buttons appear only once the clip exists | The public demo has no Kokoro, so without a clip visitors would hear a browser guess her name. A script makes it because a binary file cannot be pasted into a guide (E-55) |
+| E-159 | **A voice test page** (`/voice-test`, local mode only) lets the owner hear every female Kokoro voice, six candidate sounds for her name and his own, and every browser voice with six respellings, and shows the exact `.env` lines to keep (`EMOLE_TTS_VOICE`, `EMOLE_NAME_PHONEMES`, `EMOLE_NAME_SPELLING`). Until he approves them (Q-30): `af_heart`, `ˈiːmɔːlɛ`, `Ee-maw-leh` | Pronunciation is judged by ear; I cannot listen. Local mode only, so the public site has no route that makes audio on request |
+| E-160 | **How voice behaves on the page:** a spoken question appears in the box and is sent after a 3-second countdown ("Edit first" stops it); answers are spoken when "Speak answers" is on (remembered in the browser) or when the question was spoken; "Listen" speaks any answer; a touch on the Earth stops her; while Kokoro prepares the first sentence the status says "Getting ready to speak" and the next sentence is made while the first plays. The Earth follows real sound levels (the microphone; Kokoro's and the clip's audio) and a made-up gentle level for browser voices, which give no sound to measure. A note beside the microphone says where the recording goes (Google, for Chrome's recognition; "this computer" for Whisper). Recordings: 30 seconds and 2 MB at most, never saved | Whisper can mishear, so a person should see the words before they cost a question. Kokoro's first sentence took about 5 seconds here with no sign of life. The privacy note is the honest thing to show before a visitor speaks |
+| E-161 | **A chart follows its own box**, not just the window: it is redrawn when its card changes size (a panel dragged, the Earth hidden or shown); the conversation never scrolls sideways | The owner's screenshot showed a chart running past its card with a sideways scrollbar after group 2's resizable panels. Measured after the fix: the chart is 643 px in a 643 px card, 1,056 in 1,056 with the Earth hidden, and back |
+| E-162 | **The Windows setup for local mode** (E-146 built): `setup_windows.bat` (double-click) runs `scripts/setup_windows.ps1`, which checks for Python 3.11 (and offers to install it with winget), makes `.venv`, installs the requirements, copies `.env.example` to `.env` if there is none, builds the data from the snapshot if needed, checks for Ollama and pulls the model, offers her voice (installs `requirements-voice.txt` and runs the download), and puts an "Emolé" shortcut on the desktop pointing at `start_emole.bat`, which starts local mode and opens the browser. Plain text files, so they can be read before running; `.gitattributes` keeps Windows line endings on them | A non-technical person can install from the downloaded folder without typing a command. Every step says what it is doing and stops with a plain message if something is missing |
+| E-163 | **Approving the samples** (E-139): `scripts/try_samples.py` asks each sample through `engine.ask()` with the real chain of the chosen mode and writes `docs/evidence/step4/samples_review.md` (question, answer, notes, SQL, whether a chart came, time). The owner reads it and says which to keep or change (Q-23). A test runs it with the stand-in | Approval needs the real answers in front of him, in one file he can read on GitHub |
 
 ---
 
@@ -709,6 +737,49 @@ mean nothing); the owner's own Natural Earth download (the workspace cannot reac
 naturalearthdata's server, so the test pictures were made from the same 1:110m countries
 as packed in an open-source library; the owner's pictures may differ by a few pixels).
 
+### 5.18 The owner's group 2 checks (Windows laptop, 25 December 2026)
+
+- Applied the guide and pushed (`290bc35` feat, `5582f73` docs). Every text file matched
+  mine; his Natural Earth pictures differ from my test pictures by a few pixels, as expected.
+- "Smooth on the laptop"; all the guide's checks passed in local, public and team modes.
+- Team mode opened on his phone through the network address in the start message
+  (E-150 works on a real office network).
+- Two screenshots showed real problems, fixed in group 3: a local-model sentence saying
+  "For Nigeria, the data is not included" with a chart that showed Nigeria, and a hosted
+  sentence describing a 1970 to 2023 result only up to 1984 (E-154); a chart running past
+  its card with a sideways scrollbar (E-161). The reset line read "at 9:00 your time", as
+  intended (E-144).
+
+### 5.19 Step 4 group 3 verified in the build workspace (Linux, 25 December 2026)
+
+- **Tests:** 421 passed, 1 skipped (the real Kokoro test, which runs where Kokoro is
+  installed); `ruff` clean; `run_security.py --standin` **50 of 50 blocked**. In a separate
+  Python 3.11 environment with `requirements-voice.txt` and the real Kokoro files: the
+  Kokoro test passed, `/api/voice/speak` and `/api/voice/try` returned WAV audio, bad
+  sounds were refused (422), and `make_intro_audio.py` wrote a 3.8-second clip. Installing
+  `requirements.txt` with `requirements-voice.txt` resolved with no conflicts on 3.11.
+- **Trend sentences on the real database** (E-154): Nigeria and the United States' life
+  expectancy, three countries' GDP per person, Nigeria's GDP with internet use, Nigeria's
+  internet use, inflation in two countries going opposite ways, and Kenya's renewables all
+  read correctly, every figure checked against the table.
+- **In Chrome** (Playwright, fake microphone): local mode shows "Hear her intro", "Speak
+  answers", the microphone and "Listen"; "Listen" said "Getting ready to speak" for about
+  5 seconds, then "Speaking", and a touch on the Earth stopped her; the intro clip played
+  and returned to "Ready"; the voice test page reported Kokoro ready; the chart stayed
+  inside its card before and after resizing (E-161); public mode shows the browser's voice
+  controls; no console errors.
+- **Found and fixed while testing:** the percent sign was not spoken; audio routed through
+  the level meter went silent unless also sent to the speakers; Kokoro's first sentence
+  gave no sign of life for 5 seconds (now "Getting ready to speak", and the next sentence is
+  prepared while one plays).
+
+**Not tested in the workspace:** Whisper (its model host is blocked from the workspace, so
+`download_models.py --stt` and a real transcription run only on the laptop); browser speech
+recognition (headless Chrome has none); listening to her name (Q-30: only a person can
+judge it); the Windows setup run on Windows (the PowerShell script was checked by
+PowerShell 7's parser only); a real model answering the samples (`try_samples.py` was run
+with the stand-in only); Edge, Safari and a real phone.
+
 ---
 
 ## 6. Repository structure
@@ -721,6 +792,9 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 ├── requirements.txt                pinned versions, plus "-e ."
 ├── requirements-eval.txt           requirements.txt + MLflow, for evaluation runs on the laptop only
 ├── requirements-tools.txt          Pillow, OpenCV, pyshp: only to rebuild the Earth pictures (Step 4)
+├── requirements-voice.txt          Kokoro, Whisper, soundfile: her voice on your own computer (optional, E-155)
+├── setup_windows.bat, start_emole.bat   one double-click setup and start for local mode (E-162)
+├── models/                         Kokoro and Whisper files from download_models.py (git-ignored)
 ├── data/
 │   ├── sources.yaml                the 17 columns: source, unit, rule, licence, years, scale
 │   ├── reference/                  un_m49.csv, manual_regions.csv, blocs.yaml
@@ -728,8 +802,9 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── processed/                  committed snapshot (BUILD_VERSION 2 after the owner's rebuild)
 │   └── emole.duckdb                the database, with the pop_avg and gdp_avg macros (git-ignored)
 ├── docs/
-│   ├── PROJECT_STATE.md, POST_LOG.md (PL-001 to PL-061), DATA.md, coverage_report.md
-│   ├── DESIGN.md                   the look: palette and contrast, type, motion, the Earth, the pages (Step 4)
+│   ├── PROJECT_STATE.md, POST_LOG.md (PL-001 to PL-065), DATA.md, coverage_report.md
+│   ├── CHECKLIST.md                the browser checklist before Step 4 is merged
+│   ├── DESIGN.md                   the look: palette and contrast, type, motion, the Earth, the pages, her voice (Step 4)
 │   ├── TEAM_SETUP.md               running Emolé for a team on an office network, and joining (Step 4)
 │   ├── EVALUATION.md               method, the rule, results, every failure, the close-out
 │   ├── LIMITS.md                   the public limits: free quotas, arithmetic, settings (Step 4)
@@ -737,9 +812,11 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── evidence/                   post evidence (README with the rules; step1/; step2/ with the
 │   │                               smoke reports, SCORES.md, closeout/ and the PL-024 screenshot;
 │   │                               step3/ with eval/ and security/ runs, Groq's terminal
-│   │                               output and the PL-044 and PL-045 screenshots)
+│   │                               output and the PL-044 and PL-045 screenshots; step4/ with
+│   │                               samples_review.md once the owner runs try_samples.py)
 │   └── steps/                      step1.md, step1_closeout.md, step2.md, step2_closeout.md,
-│                                   step3.md, step3_closeout.md, step4_group1.md, step4_group2.md
+│                                   step3.md, step3_closeout.md, step4_group1.md, step4_group2.md,
+│                                   step4_group3.md
 ├── scripts/
 │   ├── build_data.py, coverage_report.py, check_no_secrets.py, make_m49_reference.py   (Step 1)
 │   ├── chat.py                     talk to Emolé in the terminal
@@ -755,7 +832,11 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── run_security.py             the injection suite: --standin, or --provider (carries on, --ids)
 │   ├── set_password.py             create, change or (--remove) take away a sign-in (Step 4, E-135, E-150)
 │   ├── download_fonts.py           the three fonts, fingerprint-checked, into web/static/fonts (E-141)
-│   └── make_earth_textures.py      the Earth maps and stills from Natural Earth shapes (tools only, E-142)
+│   ├── make_earth_textures.py      the Earth maps and stills from Natural Earth shapes (tools only, E-142)
+│   ├── download_models.py          Kokoro (size and SHA-256 checked) and Whisper into models/ (E-155)
+│   ├── make_intro_audio.py         records her introduction clip with Kokoro (E-158)
+│   ├── try_samples.py              the samples through the real chain, into samples_review.md (E-163)
+│   └── setup_windows.ps1           the steps behind setup_windows.bat (E-162)
 ├── src/emole/
 │   ├── config.py                   paths and settings (Step 2 section: modes, providers, speed)
 │   ├── groupmath.py                group rules in Python and SQL, plus the database macros
@@ -783,6 +864,7 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │       ├── executor.py             runs SQL safely (6 layers, E-101)
 │       ├── notes.py                coverage, aviation, latest-year and cause notes
 │       ├── responder.py            sentences, tidy and their checks; greetings and opinions
+│       ├── trends.py               the sentence for a result over the years, by code (E-154)
 │       ├── visualizer.py           text or chart, and the chart
 │       ├── followup.py             follow-up questions (a plain change of country in code, E-110)
 │       ├── query_log.py            the question log (no rows, no keys)
@@ -792,18 +874,24 @@ Project Emole/                      (the local folder; the GitHub repo is "emole
 │   ├── limits.py                   the public daily limits and flood limit (E-124 to E-127)
 │   ├── auth.py                     bcrypt sign-in, lock-out, roles, the cookie key
 │   ├── store.py                    saved chats in data/app.sqlite (local and team modes)
+│   ├── voice.py                    which voice is ready; Whisper; Kokoro with her name's sounds (E-155, E-156)
+│   ├── speech_text.py              an answer rewritten for speaking (E-157)
 │   └── static/
 │       ├── landing.html, index.html, login.html, credits.html   the four pages (/, /app, /login, /credits)
+│       ├── voice-test.html         choosing her voice and her name's sounds (/voice-test, local only, E-159)
 │       ├── samples.json            the one list of sample questions (E-129, draft until approved)
-│       ├── css/                    fonts.css, base.css (shared), landing.css, app.css, login.css
-│       ├── js/                     orb.js (the Earth), app.js (chat), landing.js, login.js, credits.js;
+│       ├── css/                    fonts.css, base.css (shared), landing.css, app.css, login.css, voice-test.css
+│       ├── js/                     orb.js (the Earth), app.js (chat), voice.js (speaking and listening),
+│       │                           landing.js, login.js, credits.js, voice-test.js;
 │       │                           text shown with textContent only
 │       ├── fonts/                  Fraunces, Inter, JetBrains Mono (.woff2) and their OFL licences
-│       └── img/earth/              earth_albedo.png, earth_masks.png, the stills and the mark
-└── tests/                          403 offline tests + fixtures (conftest has the stand-in model)
+│       ├── img/earth/              earth_albedo.png, earth_masks.png, the stills and the mark
+│       └── audio/                  emole_intro.wav, her introduction (made by make_intro_audio.py)
+└── tests/                          422 offline tests + fixtures (conftest has the stand-in model)
     ├── eval/test_questions.jsonl   the 77 test questions with gold SQL
     ├── test_web.py, test_limits.py, test_samples.py   the website (Step 4)
     ├── test_assets.py              fonts, Earth pictures, the 16 s setting, chart colours (Step 4)
+    ├── test_trends.py, test_speech_text.py, test_voice.py, test_try_samples.py   (Step 4 group 3)
     └── security/                   the 50 attack cases and their CI test
 ```
 
@@ -821,6 +909,8 @@ downloaded into `web/static/vendor/`.
 | Python | 3.11.9 on the laptop (tested here on 3.11.18) |
 | Install | `pip install -r requirements.txt` (also installs `emole` itself in editable mode) |
 | Ollama | the app on the laptop, model `qwen2.5:7b-instruct` (`ollama pull qwen2.5:7b-instruct`) |
+| Voice (optional) | `pip install -r requirements-voice.txt`, then `python scripts/download_models.py` (Kokoro about 354 MB, Whisper `small.en` about 480 MB) |
+| One-click (Windows) | `setup_windows.bat` does all of the above for local mode (E-162) |
 
 ### 7.1 Library versions and the gotchas each one caused
 
@@ -852,6 +942,12 @@ downloaded into `web/static/vendor/`.
 | Pillow | 13.0.0 | Tools only: PNG and WebP pictures (also installed by matplotlib, so the tests can read the pictures' sizes) |
 | pyshp | 3.2.0 | Tools only: reads Natural Earth's shapefile |
 | Fontsource packages | Fraunces 5.3.2, Inter 5.3.1, JetBrains Mono 5.3.1 | Not Python: fetched from the npm registry by `download_fonts.py`, fingerprints pinned |
+| num2words | 0.5.14 | Step 4 group 3, in `requirements.txt`: numbers and years as words for speaking |
+| kokoro-onnx | 0.6.1 | Voice only (`requirements-voice.txt`). Kokoro v1.0: `kokoro-v1.0.onnx` (325,532,387 bytes) and `voices-v1.0.bin` (28,214,398 bytes) from the project's GitHub release; 54 voices. `create(sounds, voice, speed, lang, is_phonemes=True)` speaks sounds directly; its tokenizer's `phonemize(text, lang)` uses the espeak it ships with. The first sentence takes several seconds on the processor (warmed up at start) |
+| faster-whisper | 1.2.1 | Voice only. `small.en`, int8 on the processor; the model comes from Systran's Hugging Face repository (blocked from the build workspace, so tested only on the laptop) |
+| soundfile | 0.14.0 | Voice only: writes Kokoro's audio as WAV in memory |
+| onnxruntime | 1.32.0 | Comes with kokoro-onnx |
+| misaki | 0.9.4 | **Optional** (`misaki[en]`, a comment in `requirements-voice.txt`): better English sounds for Kokoro, but it brings torch and spacy (large); needs Python below 3.13 (E-123). Without it, espeak's sounds are used |
 
 ### 7.2 Data and provider gotchas
 
@@ -875,6 +971,9 @@ downloaded into `web/static/vendor/`.
 - **(Step 4 group 2) Fraunces cannot stack accents:** it has no mark positioning, so ọ́ (ọ plus a combining acute) lost its acute. The Yoruba word is set in Inter (E-145).
 - **(Step 4 group 2) A map that wraps round a globe draws a seam** when the shader lets the chip choose the blur level from neighbouring pixels (the map's two ends meet there). The shader now chooses it from the globe's shape (E-151).
 - **(Step 4 group 2) The test server wraps an escaping error** in a `BaseExceptionGroup` (anyio): the test that stops the server mid-answer accepts either.
+- **(Step 4 group 3) A model describing a long result sees only part of it:** 30 rows at most, so a 1970 to 2023 result was described to 1984, and Ollama wrote that Nigeria's data was missing when it was there. Results over the years are now described by code (E-154).
+- **(Step 4 group 3) Audio sent through the browser's level meter goes silent** unless the meter is also connected to the speakers, and a meter can only be added once the page's sound system has started after a click (`voice.js` handles both).
+- **(Step 4 group 3) Plotly follows the window, not its box:** a chart did not shrink when a panel was dragged. Each chart now watches its own box (E-161).
 - **(Step 2) Country names that hide inside others:** Niger in Nigeria, Guinea in Guinea-Bissau, Sudan in South Sudan, Dominica in Dominican Republic: longest names are matched first, adjectives shortest ending first (PL-022).
 
 ---
@@ -899,6 +998,8 @@ downloaded into `web/static/vendor/`.
 - A code change is first checked against every saved answer with `scripts/replay_eval.py` (free, seconds), then confirmed with a live re-run of only the tests the replay points to (E-111).
 - Secrets never appear in a source file, notebook, terminal command, test name, log, screenshot or chat; code says only "key set" or "KEY MISSING". The secrets test scans what Git could commit, so the real keys in `.env` are (rightly) not its business (E-90).
 - Platform pricing, free tiers, model IDs and sources are verified before code is written against them (E-27).
+- Binary files (fonts, the Earth pictures, her intro clip, the voice models) are made or fetched by scripts the owner runs, with fingerprints checked where the file comes from elsewhere; never pasted, never zipped (E-55, E-141, E-158).
+- A sentence that can be written exactly by code is written by code (introduction, one-number answers, opinions, the list of measures, results over the years: E-154).
 
 **Git**
 - Branch `step-NN-short-description` (close-outs: `step-NNb-closeout`); commits `type: message` (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `data:`); formatting-only changes in their own commit.
@@ -936,6 +1037,7 @@ downloaded into `web/static/vendor/`.
 | 16 | 3 | My Step 3 security runner kept nothing when a daily limit stopped it, so on Groq it restarted from the first attack every day and could never finish. Fixed: it saves and carries on (E-109, PL-049) |
 | 17 | 3 | The Step 3 guide (step 9) said that on Groq "the pacer will stop it politely if the day runs out", which read as if the same command would carry on, as the evaluation does. It did not (16), and the suite alone needs more than one Groq day (5.12) |
 | 18 | 4 | My group 1 chat page cleared the screen when the first question of a saved chat created the chat, so that question disappeared from view until a reload (it was saved correctly). Found while testing group 2; fixed |
+| 19 | 4 | My group 2 resizable panels let a chart keep its old width when a panel was dragged, so it ran past its card with a sideways scrollbar (the owner's screenshot). My group 2 browser checks resized the window, not the panels. Fixed (E-161), and the check now drags the panels and hides the Earth |
 
 ---
 
@@ -952,8 +1054,10 @@ downloaded into `web/static/vendor/`.
 - [x] Step 4 group 1 code: server, modes, limits, sign-in, chats, samples and coverage data, web attack cases (50 of 50); 380 offline tests (24 Dec)
 - [x] Owner: group 1 applied, the three modes run on the laptop, branch pushed (25 Dec)
 - [x] Step 4 group 2 code: pages, fonts, the Earth at 16 s, "What data do you have?", folding samples, resizable panels, team network guide; 403 offline tests (25 Dec)
-- [ ] Owner: apply group 2 (fonts and Earth scripts), check the pages and the live Earth, push the branch
-- [ ] Step 4 group 3: voice and her name, the local-mode installer, samples approved, checklist, merge, tag `v0.4.0-step4`
+- [x] Owner: group 2 applied (fonts and Earth scripts), every mode checked, team mode joined from a phone, branch pushed (25 Dec)
+- [x] Step 4 group 3 code: her voice (Whisper, Kokoro, the browser), her name's sounds, the intro clip script, the voice test page, trend sentences by code, the chart resize fix, the Windows setup, `try_samples.py`, the checklist; 421 offline tests (25 Dec)
+- [ ] Owner: apply group 3; listening checks on the voice test page (Q-30); make the intro clip; run `try_samples.py` and approve the samples (Q-23); the checklist; push
+- [ ] Step 4 close-out: record the approved voice, sounds, spelling and samples as defaults; merge (Squash and merge); tag `v0.4.0-step4`
 
 ---
 
@@ -969,22 +1073,23 @@ downloaded into `web/static/vendor/`.
 | Q-11 | Make Emolé citable (Zenodo DOI at `v1.0.0`; a technical report only if Step 3's evaluation is strong)? | Open, owner to decide later |
 | Q-12 | Approve the introduction wording with the nickname? | **Answered: approved 23 Nov 2026** |
 | Q-13 | Exact Gemini Flash-Lite model IDs, RPM, TPM and RPD from AI Studio; Groq's free models and limits from its console; keys in `.env` | **Answered 27 and 29 Nov 2026** (5.8): Groq gpt-oss-120b 30 RPM, 1,000 RPD, 8,000 TPM, 200,000 TPD; Gemini 3.5 and 3.1 Flash-Lite 15 RPM, 250,000 TPM, 500 RPD each, per project; keys in `.env` |
-| Q-14 | Add a code-computed trend summary (first, last, highest, lowest, change) for "how did X change" questions? | **Moved to Step 4** (E-113): Step 4 shows and speaks the sentences and repeats the smoke runs, which measure them. Evidence so far: range errors in Groq Q3 and Ollama Q6 (4 Dec) |
+| Q-14 | Add a code-computed trend summary (first, last, highest, lowest, change) for "how did X change" questions? | **Answered 25 Dec 2026 by E-154:** results over the years are described by code. The owner's screenshots made it urgent |
 | Q-15 | Raise the World Bank timeout or lower its page size? | Not needed yet |
 | Q-16 | Is `llama-3.3-70b-versatile` still the best free Groq model for SQL in the owner's console, or should Step 3 compare a second Groq model? | **Answered 29 Nov 2026:** Llama 3.3 70B is retired. **Closed 18 Dec:** the optional `openai/gpt-oss-20b` run was not made (two more free days; the owner chose to move on) |
 | Q-17 | Should answers ever use bullet lists, or always plain sentences? And how long may an answer be? | **Answered 4 Dec 2026** (owner: "I will let you determine"): E-104 |
 | Q-18 | Should Step 3's close-out also measure gpt-oss-120b with reasoning effort "low" (E-81)? It may be faster at the same accuracy | **Closed 18 Dec, not measured** (E-113): Groq is second; to move up, its median (1.89 s) would have to fall below Gemini 3.5's 0.94 s, and a run costs two free days. Revisit if Groq ever leads |
-| Q-19 | A direction word without "from" ("had increased to 5,212,264") is not read by the direction check | **Moved to Step 4** with Q-14 |
+| Q-19 | A direction word without "from" ("had increased to 5,212,264") is not read by the direction check | **Answered by E-154** for results over the years, where it happened: code writes "from X in Y to Z in W". Other sentences keep the direction check |
 | Q-20 | If Groq's day did not allow the chosen-cases security run (close-out step 7), run it once at the start of Step 4 | **Answered 24 Dec 2026:** run by the owner, 12 of 12 blocked |
 | Q-21 | Align the prompt's rule 8 ("LIMIT ... or 10") with its own Middle East example (no LIMIT) | Open, for the next prompt version (it changes every model's answers, so it waits for a round of full runs). Code already settles the case (E-108) |
 | Q-22 | Which header carries the visitor's real address on Render, and how many proxy hops? | Open, **Step 5**: check on the live service before setting `EMOLE_CLIENT_IP_HEADER` (E-136, `docs/LIMITS.md`) |
-| Q-23 | Approve the sample question list after seeing each real answer | Open, **group 3** (E-129, E-139): ten draft questions in `web/static/samples.json` |
+| Q-23 | Approve the sample question list after seeing each real answer | Open, **for the owner now**: run `python scripts/try_samples.py` (E-163) and read `docs/evidence/step4/samples_review.md`; say which to keep, change or drop |
 | Q-24 | Energy card: **É** or a plain E? | É, as designed (the owner confirmed on 24 Dec that the design stands); one word changes it |
 | Q-25 | Groq's tokens-a-day limit after the 24 Dec change (the API sends only requests a day and tokens a minute) | Open: read it in Groq's console when convenient; `docs/LIMITS.md` keeps 200,000 until then |
-| Q-26 | Approve the restyled sign-in page, the "What she knows" drawer (desktop and phone), the live Earth, and the chat page's new folding samples, resizable panels and welcome | Open: **built in group 2**, for the owner to look at on his laptop |
+| Q-26 | Approve the restyled sign-in page, the "What she knows" drawer (desktop and phone), the live Earth, and the chat page's new folding samples, resizable panels and welcome | **Answered 25 Dec 2026:** "all steps work fine as intended. you used good discretion" |
 | Q-27 | A full Windows installer (`.exe`) for local mode, beyond group 3's double-click setup? | Open, **after `v1.0.0`** (E-146): weigh it once the setup script has been used by someone non-technical |
 | Q-28 | Let team users change their own password in the app (today the admin resets it with `set_password.py`)? | Open, **after Step 4**: it adds a web form that changes accounts, which E-135 avoided on purpose; worth it only if a real team asks |
 | Q-29 | Did the server stop while the first team question was being answered (the 25 Dec screenshot)? | Open, for the owner: E-148 makes it harmless either way |
+| Q-30 | Approve her voice by ear: the Kokoro voice (`af_heart` for now), the sounds of her name (`ˈiːmɔːlɛ`), and the browser respelling (`Ee-maw-leh`) in Chrome and Edge | Open, **for the owner now**, on the voice test page (`/voice-test`, local mode); the close-out records his choices as defaults (E-159) |
 
 ---
 
@@ -1003,7 +1108,7 @@ pre-commit install
 
 Copy-Item .env.example .env       # then add your Groq and Gemini keys in .env (never in chat)
 
-pytest                             # 403 offline tests, including the injection suite
+pytest                             # 422 offline tests, including the injection suite
 python scripts/build_data.py --from-snapshot   # the database, with the group-maths macros
 python scripts/check_providers.py  # which models your keys can use (keys never shown)
 python scripts/chat.py             # talk to Emolé (Ollama running, or EMOLE_MODE=public with keys)
@@ -1016,10 +1121,15 @@ python scripts/set_password.py                       # team mode: create a sign-
 python scripts/download_fonts.py                     # only if web/static/fonts/ is missing (checked files)
 pip install -r requirements-tools.txt; python scripts/make_earth_textures.py   # only to rebuild the Earth
 python scripts/replay_eval.py                        # saved runs through today's code, no model calls
+pip install -r requirements-voice.txt; python scripts/download_models.py   # her voice on this computer (optional)
+python scripts/make_intro_audio.py                   # re-record her intro clip after changing her voice or sounds
+python scripts/try_samples.py --mode local           # the samples through the real chain, for review
 mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
 
 code docs/PROJECT_STATE.md
 ```
+
+On Windows, without typing commands: double-click `setup_windows.bat`, then the "Emolé" desktop shortcut.
 
 To refresh the data from the sources: `python scripts/build_data.py --refresh`.
 To rebuild from files already downloaded, with no internet: `python scripts/build_data.py --offline`.
@@ -1030,6 +1140,15 @@ To rebuild from files already downloaded, with no internet: `python scripts/buil
 
 | Term | Plain meaning |
 |---|---|
+| Speech to text (STT) | Turning a recording of speech into written words; Emolé uses Whisper on your computer or the browser's own |
+| Text to speech (TTS) | Turning written words into a spoken voice; Emolé uses Kokoro on your computer or the browser's voices |
+| Phonemes (sounds) | The separate sounds of a word, written in special symbols (IPA); giving Kokoro her name's sounds stops it guessing from the letters |
+| Respelling | Writing a word the way it sounds ("Ee-maw-leh") so a voice that cannot take sounds still says it right |
+| ONNX | A file format for trained models that runs on an ordinary processor without the original training tools |
+| int8 | Storing a model's numbers in a smaller form so it runs faster on a processor, with almost the same results |
+| WAV | A plain audio file format; Kokoro's speech and the intro clip are WAV |
+| Level meter (analyser) | The browser's way of measuring how loud a sound is, moment by moment; it makes the Earth's rings follow her voice |
+| Trend sentence | The code-written sentence for a result over the years: first and last values, the change, the highest point |
 | Shader | A small program that runs on the graphics chip and paints every pixel; the Earth orb is one |
 | WebGL | The browser's way of letting a page use the graphics chip |
 | Flat map (equirectangular) | The whole Earth unrolled into a rectangle twice as wide as it is tall, so a shader can wrap it round a ball |

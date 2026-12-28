@@ -1,0 +1,68 @@
+# Step 4 browser checklist
+
+The last check before Step 4 is merged and tagged `v0.4.0-step4`. Tick each line in each
+column you try; write a short note for anything that is not right. Chrome and Edge on the
+laptop are needed; one phone browser is enough. Started from the Step 4 bundle's list
+(group 3, 25 December 2026).
+
+**How to run each mode:** set `EMOLE_MODE` in `.env` (`local`, `team` or `public`), then
+`python -m web.app` and open http://127.0.0.1:8000. For the phone: `EMOLE_WEB_HOST=0.0.0.0`
+and the second address in the start message (docs/TEAM_SETUP.md).
+
+## 1. Asking and answers (every mode)
+
+| Check | Chrome | Edge | Phone |
+|---|---|---|---|
+| A sample question from the landing page opens the chat and is asked | | | |
+| A typed question gets an answer; a chart when it helps | | | |
+| A result over the years is described from its first to its last year, every place named (E-154) | | | |
+| A follow-up ("and Ghana?") shows "Understood as: ..." | | | |
+| "Show the SQL Emolé ran" opens | | | |
+| Download PNG and Download CSV both save a file | | | |
+| A list answer ("What data do you have?") shows as a list of plain text | | | |
+| A `<script>` tag typed in a question shows as text and nothing runs | | | |
+
+## 2. Voice
+
+| Check | Chrome | Edge | Phone |
+|---|---|---|---|
+| The microphone: speak a question, see it typed, "Sending in 3...", then answered | | | |
+| "Edit first" during the countdown stops the sending | | | |
+| Public mode: the note says Chrome sends the recording to Google | | | |
+| Local with voice installed: the note says "Listening on this computer" | | | |
+| "Speak answers" on: answers are spoken; off: silent | | | |
+| "Listen" on an answer speaks it; a touch on the Earth stops her | | | |
+| "Hear her intro" plays the recorded introduction (after `make_intro_audio.py`) | | | |
+| Her name sounds like ee-maw-leh in every path (Kokoro, the clip, the browser voice) | | | |
+| Firefox: the microphone button is hidden (no speech recognition there) | | | |
+
+## 3. The Earth
+
+| Check | Chrome | Edge | Phone |
+|---|---|---|---|
+| It turns west to east, one turn in about 16 seconds, on the landing and chat pages | | | |
+| Africa's gold coastline glow is visible but subtle | | | |
+| States: thinking (gold arc), listening (sage ripples), speaking (gold rings) | | | |
+| Reduced motion on (Windows: Settings, Accessibility, Visual effects, Animation effects off): it rests on Africa | | | |
+| Smooth, with the fan quiet; on the phone too | | | |
+
+## 4. Limits (public mode)
+
+| Check | Chrome | Edge | Phone |
+|---|---|---|---|
+| The counter goes down by one for each real answer | | | |
+| It does not move for "Hello" or "What data do you have?" | | | |
+| At 0: the box and samples are switched off; the line gives the countdown and your own clock time | | | |
+| With `EMOLE_SITE_DAILY_CAP=1`: "The demo is full today" with its two links | | | |
+
+## 5. Team mode
+
+| Check | Chrome | Edge | Phone |
+|---|---|---|---|
+| The sign-in page; 5 wrong passwords lock the name for a minute | | | |
+| Each person sees only their own chats; rename and delete work | | | |
+| Opened from another device on the network (docs/TEAM_SETUP.md) | | | |
+
+## Notes
+
+Write anything that was not right here, with the browser and the mode.

@@ -89,5 +89,10 @@ settings) and restart. No code changes. For example, a group of friendly testers
 - **Do not run the evaluation or the security suite on a day the public demo is live.**
   One full evaluation run uses about 340,000 tokens from the same quota. (The suite's 5
   web cases use the stand-in model and cost nothing.)
+- **Her voice costs the server nothing on the public demo** (Step 4 group 3). Visitors'
+  own browsers turn speech into text and read answers aloud, so a spoken question costs
+  exactly what a typed one does: one question from the 10. Her recorded introduction is a
+  small file (about 180 KB) served like any other. Whisper and Kokoro run only in local and
+  team modes, on the owner's own computer, with no quota at all.
 - **Re-check the quotas before launch** with `python scripts/check_providers.py` and in
   AI Studio: free limits change, as Groq's did on 24 December 2026.

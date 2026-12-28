@@ -510,3 +510,35 @@ writes every LinkedIn and X post from this file, so the content comes from real 
 - **Why it matters:** "it works on my laptop" becomes "it works for my team", with no cloud bill and no data leaving the building.
 - **Evidence:** `docs/TEAM_SETUP.md`; `web/app.py` (`ready_message`); `scripts/set_password.py --remove`; decision E-150.
 - **Angles:** LinkedIn: an AI assistant for a team with no cloud. X: "One laptop, one setting, and the whole office can ask the data questions. Nothing leaves the building."
+
+### PL-062: Two wrong sentences, and why code now writes them
+- **Step:** 4 (group 3)
+- **What happened:** The owner's screenshots of group 2 caught two model sentences that were wrong while the numbers under them were right. The local model said "For Nigeria, the data is not included in this result" beside a chart that showed Nigeria. A hosted model described a 1970 to 2023 life expectancy result only up to 1984, because a model is shown 30 rows at most. A result over the years now gets its sentence from code, which reads every row: the first and last year, the values, the change, the highest point when it falls in the middle, and for several countries which was highest and lowest at the end.
+- **Real numbers:** 2 wrong sentences in 2 screenshots; 0 model calls for these answers now (one call fewer each); up to 8 countries per sentence; 7 real questions checked against the table, every figure right.
+- **Why it matters:** the whole promise is that every number is true. A sentence that leaves out half the result is not a lie, but it misleads, and code cannot be tired or shown only part of the data.
+- **Evidence:** the owner's two screenshots (`docs/evidence/step4/PL-062_before_local.png`, `PL-062_before_public.png`, to be saved by the owner); `src/emole/pipeline/trends.py`; `tests/test_trends.py`; decision E-154.
+- **Angles:** LinkedIn: when the model is right about the SQL and wrong about the words, give the words to code. X: "My chatbot said Nigeria's data was missing. It was on the chart beside the sentence. Code writes those sentences now."
+
+### PL-063: Teaching every voice to say "ee-maw-leh"
+- **Step:** 4 (group 3)
+- **What happened:** Any voice reading "Emolé" from its letters guesses, usually "ee-MOLE". So her name is never read from its letters. Kokoro gets the name's exact sounds: the sentence is cut at the name, the rest is turned into sounds as usual, and the approved sounds go in the gap. Browser voices, which cannot take sounds, get a respelling. And her introduction is a clip recorded once with Kokoro, so even the public demo, which has no Kokoro, says her name right. A local-only test page plays every candidate, so the owner chooses by ear.
+- **Real numbers:** 15 female Kokoro voices to choose from; 6 candidate sound spellings plus his own; 6 browser respellings; a 3.8-second intro clip of about 180 KB; 0 server cost for voice on the public demo.
+- **Why it matters:** a name is the first thing anyone hears. Getting it right in every path, including the free one, is a small detail that shows care.
+- **Evidence:** `web/voice.py` (`name_phonemes`); `web/static/voice-test.html`; `scripts/make_intro_audio.py`; decisions E-156, E-158, E-159.
+- **Angles:** LinkedIn: pronunciation as a product decision, with IPA and a listening test. X: "Every text-to-speech voice called her 'ee-MOLE'. So I stopped letting them read her name."
+
+### PL-064: A voice assistant that never sends your voice anywhere
+- **Step:** 4 (group 3)
+- **What happened:** On your own computer, Emolé now listens with Whisper and speaks with Kokoro, both running on the processor with no internet. A spoken question appears in the box and waits 3 seconds before it is sent, so a misheard word can be fixed before it costs anything. The Earth's rings follow the real sound of her voice and the microphone. On the public demo, the browser does both, and the page says plainly that Chrome sends the recording to Google.
+- **Real numbers:** about 830 MB of models, downloaded once with size and fingerprint checks; recordings capped at 30 seconds and 2 MB and never saved; about 5 seconds for her first sentence on the processor, with "Getting ready to speak" shown meanwhile.
+- **Why it matters:** a voice interface people can trust in an office: nothing they say leaves the building, and nothing is sent until they have seen it.
+- **Evidence:** `web/voice.py`; `web/static/js/voice.js`; `requirements-voice.txt`; `scripts/download_models.py`; decisions E-155, E-160.
+- **Angles:** LinkedIn: local speech-to-text and text-to-speech on an ordinary laptop. X: "Whisper hears it, Kokoro says it, the laptop does both. No cloud, no recordings kept."
+
+### PL-065: One double-click to install an AI chatbot
+- **Step:** 4 (group 3)
+- **What happened:** The owner asked for a way for non-technical people to run local mode. `setup_windows.bat` does every step a developer would type: checks for Python 3.11 (and offers to install it), makes the environment, installs the packages, builds the database, checks Ollama and downloads the model, offers her voice, and puts an "Emolé" shortcut on the desktop. Every step says what it is doing and stops with a plain message if something is missing. The files are plain text, so anyone can read them before running them.
+- **Real numbers:** 1 double-click to set up; 1 shortcut to start; 7 steps and the shortcut; 0 commands typed.
+- **Why it matters:** a portfolio project a hiring manager can actually run, and a tool a colleague can install without help.
+- **Evidence:** `setup_windows.bat`; `scripts/setup_windows.ps1`; `start_emole.bat`; decision E-162.
+- **Angles:** LinkedIn: packaging matters as much as the model. X: "Download, double-click, wait. A local AI chatbot on the desktop, no terminal."

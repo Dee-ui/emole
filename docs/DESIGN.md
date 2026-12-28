@@ -5,8 +5,7 @@ page, chat page, design note, the "What she knows" drawer, the daily limits), wi
 changes he asked for on 19, 24 and 25 December 2026. This file is the reference for every
 page; the decision numbers (E-...) point to `PROJECT_STATE.md` section 4.
 
-**Built in:** Step 4 group 2 (25 December 2026). Group 3 adds the voices, the "Hear her say
-her name" button and her intro clip.
+**Built in:** Step 4 group 2 (25 December 2026); her voice in group 3 (section 7).
 
 ---
 
@@ -176,10 +175,48 @@ her name.
 at 2 or fewer, the countdown at 0; the used-up box in the composer's place; the "demo is
 full today" card) follow boards G.6 and G.7.
 
-## 7. Decisions behind this file
+## 7. Her voice (Step 4 group 3, decisions E-155 to E-160)
+
+**Two ways, chosen by what is installed** (never a switch to forget):
+
+| | Listening | Speaking | Where |
+|---|---|---|---|
+| On your own computer | Whisper `small.en`, with a hint of the country and measure names | Kokoro v1.0, a female English voice | local and team modes with `requirements-voice.txt` and `scripts/download_models.py` |
+| The browser's own | the browser's speech recognition (Chrome, Edge, Safari; none in Firefox, so the microphone is hidden there) | the browser's voices, a female English voice from a preference list (Edge's natural voices first) | the public demo, and any copy without the models |
+
+**Her name, always "ee-maw-leh"** (E-156, E-158, E-159):
+- Kokoro says it from approved sounds (`NAME_PHONEMES`): the text is cut at every "Emolé"
+  and the sounds go in between, so no voice ever guesses from the spelling.
+- Her introduction ("I'm Emolé, an expert on Movement, Output, Life and Energy.") is a
+  recorded clip made once with Kokoro (`scripts/make_intro_audio.py`), so the public site
+  says her name right at no cost. "Hear her say her name" (landing) and "Hear her intro"
+  (chat) play it; they appear once the clip exists.
+- Browser voices get an approved respelling (`BROWSER_NAME_SPELLING`).
+- All three are chosen by ear on the voice test page (`/voice-test`, local mode only) and
+  approved by the owner (Q-30).
+
+**What she says:** the first sentences of an answer, rewritten for speaking (numbers as
+words, big numbers rounded, "GDP" as "G D P", years as "twenty twenty-three"); never a
+table or a list ("The full details are on screen"). The screen always keeps the exact
+figures (`web/speech_text.py`).
+
+**Speaking a question:** the microphone button; the words appear in the box; after a
+3-second "Sending in 3..." (or "Edit first") the question is sent (E-160). With browser
+recognition, a note says that Chrome sends the recording to Google to turn it into text;
+with Whisper, "Listening on this computer". Answers are spoken when "Speak answers" is on,
+or when the question was spoken; "Listen" on any answer speaks it; a touch on the Earth
+stops her.
+
+**The orb with her voice:** listening follows the real microphone level; speaking follows
+the real sound of Kokoro's clips and the intro clip; browser voices give no sound to
+measure, so a gentle level is made from their word events, with a timer where a voice sends
+none. While Kokoro makes her first sentence, the Earth shows the gold arc and "Getting ready
+to speak".
+
+## 8. Decisions behind this file
 
 E-114 to E-123 (the bundle's DR-01 to DR-10, confirmed by the owner on 24 December 2026),
 and from Step 4 group 2: E-142 (one masks map), E-143 ("What data do you have?" answered
 by code), E-144 (folding samples, resizable and hideable panels, the reset clock), E-145
 (the Yoruba word in Inter), E-146 (the local-mode installer goes in group 3), E-147 (a
-darker sage for charts).
+darker sage for charts); from group 3, E-154 to E-161.

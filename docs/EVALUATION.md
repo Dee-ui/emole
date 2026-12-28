@@ -387,6 +387,9 @@ already shown both of its failures fixed by code on the very SQL it wrote.
 - **Sentence quality** (Q-14 trend summaries and Q-19 direction words without "from"). The
   test set measures SQL and output types; sentences are measured by the smoke runs. Step 4
   puts the sentences on screen and into a voice, so they are fixed and measured there.
+  **Done in Step 4 group 3 (E-154):** a result over the years now gets a sentence written
+  by code from the whole result (first year, last year, change, highest point, every place),
+  so neither problem can happen for those answers.
 - **A second Groq model and "low" reasoning effort** (Q-16, Q-18). Each would cost two free
   Groq days. Groq is already second in the chain; its median time (1.89 s) would have to
   fall below Gemini 3.5's 0.94 s to move up.
@@ -402,3 +405,4 @@ already shown both of its failures fixed by code on the very SQL it wrote.
 | 18 Dec 2026 | Close-out: the chain, every failure's cause, the fixes, the replay, Groq's partial security run, section 5 |
 | 24 Dec 2026 | The owner's close-out re-runs (5.4, generated on 19 Dec); Groq's remaining 12 attacks and Ollama's C03 re-run recorded in 4.2 and 5.5; the 5 web cases now run through the website (Step 4) |
 | 25 Dec 2026 | No change to any score. Step 4 group 2 answers "What data do you have?" by code with the list of measures (E-143): checked first, none of the 77 test questions or the 50 attack messages is mistaken for it (a test keeps it so), and the stand-in still scores 50 of 50. The chart colours changed (E-147); no test scores a colour |
+| 25 Dec 2026 (group 3) | No change to any score: the scores measure the SQL and the output type, and E-154 changes only the sentence. A result over the years (3 or more years, measures in the columns) is now described by code from all its rows, because the owner's screenshots showed two model sentences that were wrong ("the data is not included" for Nigeria, and a 1970 to 2023 result described only to 1984). The sentence model is no longer called for those answers, so they are also one call cheaper. Her voice reads the same text; no test scores a voice |
