@@ -355,3 +355,47 @@ def test_the_start_message_gives_the_network_address_for_a_team(monkeypatch):
     monkeypatch.setattr(web_app, "lan_address", lambda: "192.168.1.20")
     text = web_app.ready_message("team")
     assert "http://127.0.0.1:" in text and "http://192.168.1.20:" in text and "TEAM_SETUP" in text
+
+
+# ---------------------------------------------------------------------------
+# Step 4 group 3: the voice routes, and what an answer carries for speaking
+# ---------------------------------------------------------------------------
+def test_every_answer_carries_its_spoken_sentences_and_the_intro_flag(site, stand_in):
+    client, _, clock = site("public")
+    body = ask(client, clock, NIGERIA_2023).json()["answer"]
+    assert body["spoken"] and "twenty twenty-three" in body["spoken"][0] and body["intro"] is False
+    hello = ask(client, clock, "Who are you?").json()["answer"]
+    assert hello["intro"] is True and any("Emolé" in c for c in hello["spoken"])
+
+
+def test_the_voice_status_is_open_and_the_public_demo_speaks_in_the_browser(site):
+    client, _, _ = site("public")
+    info = client.get("/api/voice").json()
+    assert info["tts"] == "browser" and info["stt"] == "browser" and info["name_spelling"]
+    assert client.get("/api/me").json()["voice"]["tts"] == "browser"
+    assert client.post("/api/voice/speak", json={"text": "Hello."}).status_code == 404
+    assert client.post("/api/voice/transcribe", content=b"x" * 500,
+                       headers={"Content-Type": "audio/webm"}).status_code == 404
+    assert client.get("/voice-test").status_code == 404
+
+
+def test_local_listening_takes_a_short_recording_only(site, monkeypatch):
+    client, _, _ = site("local")
+    monkeypatch.setattr(web_app.voice, "status",
+                        lambda mode: {"tts": "browser", "stt": "whisper", "why_tts": "", "why_stt": ""})
+    monkeypatch.setattr(web_app.voice, "transcribe", lambda audio: "What was Nigeria's population in 2023?")
+    ok = client.post("/api/voice/transcribe", content=b"x" * 5000, headers={"Content-Type": "audio/webm"})
+    assert ok.status_code == 200 and ok.json()["text"].startswith("What was Nigeria")
+    too_big = client.post("/api/voice/transcribe", content=b"x" * (config.MAX_AUDIO_BYTES + 1),
+                          headers={"Content-Type": "audio/webm"})
+    assert too_big.status_code == 413
+    assert client.post("/api/voice/transcribe", content=b"x" * 5000,
+                       headers={"Content-Type": "text/plain"}).status_code == 415
+    empty = client.post("/api/voice/transcribe", content=b"", headers={"Content-Type": "audio/webm"})
+    assert empty.status_code == 400
+
+
+def test_the_voice_test_page_is_for_local_mode_only(site):
+    assert site("local")[0].get("/voice-test").status_code == 200
+    team, _, _ = site("team")
+    assert team.get("/voice-test").status_code in (401, 404)

@@ -33,7 +33,8 @@ The steps, in order:
   5. Empty guard   no rows, or only empty values -> "I found no matching data" + the years
                    each measure really has.
   6. Text or chart decided by the question's words and the result's shape.
-  7. Sentence      quick fixed sentence, or the model's sentence after its checks
+  7. Sentence      quick fixed sentence; for a result over the years, a summary written by
+                   code from every row (E-154); otherwise the model's sentence after its checks
                    (responder.py), then the notes added by CODE: group coverage, the
                    aviation caveat, the latest-year note and, for cause questions, the
                    "side by side, not cause" note (notes.py).
@@ -53,6 +54,7 @@ from emole.pipeline import (
     notes,
     query_log,
     responder,
+    trends,
     visualizer,
 )
 from emole.pipeline.columns import COLUMNS, columns_in
@@ -253,7 +255,12 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
 
         # 6. Text or chart, 7. sentence
         out["kind"] = visualizer.decide_output(question, df)
-        reply = responder.answer(question, df, sql=out["sql"])
+        over_years = trends.summary(question, df)      # a result over the years: code writes it (E-154)
+        if over_years:
+            reply = {"text": over_years, "grounded": True}
+            out["checks"].append("sentence written by code from the whole result (over the years)")
+        else:
+            reply = responder.answer(question, df, sql=out["sql"])
         out["grounded"] = reply["grounded"]
         text = reply["text"]
         if out["kind"] == "chart":

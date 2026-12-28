@@ -14,7 +14,9 @@
 // side panel and the Earth panel resized by dragging (or hidden), a welcome with three
 // questions to start, and the reset time shown in the visitor's own clock.
 // Remembered sizes and folds live in this browser only (localStorage), never on the server.
-// Group 3 adds the voices.
+// Group 3 adds the voices (voice.js): the microphone with a short review before sending, a
+// "Speak answers" switch, a Listen button on each answer, her recorded introduction, and the
+// orb listening and speaking with the sound.
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -22,8 +24,11 @@
     layout: $("layout"), messages: $("messages"), thread: $("thread"), input: $("input"), composer: $("composer"),
     sendBtn: $("sendBtn"), sidebar: $("sidebar"), chatList: $("chatList"), sampleList: $("sampleList"),
     counter: $("counter"), orbStatus: $("orbStatus"), orbHint: $("orbHint"), usedUp: $("usedUp"),
-    usedUpText: $("usedUpText"), welcome: $("welcome"), stage: $("stage"),
+    usedUpText: $("usedUpText"), welcome: $("welcome"), stage: $("stage"), micBtn: $("micBtn"),
+    hint: $("hint"), review: $("review"), reviewText: $("reviewText"), speakSwitch: $("speakSwitch"),
   };
+  const HINT = "Enter to send, Shift+Enter for a new line.";
+  const REVIEW_SECONDS = 3;
   const HISTORY_KINDS = ["text", "chart", "no_data"];
   const GROUPS = { M: "Movement", O: "Output", L: "Life", "É": "Energy", "How she behaves": "How she behaves" };
 
@@ -36,6 +41,9 @@
   let usage = null;                 // { remaining, limit, resets_in_seconds, at }
   let countdownTimer = null;
   let orb = null;
+  let voice = null;                 // voice.js, once /api/me says how she speaks here
+  let speakAnswers = false;
+  let reviewTimer = null;
 
   // ------------------------------------------------------------------ helpers
   function el(tag, cls, text) {
@@ -50,6 +58,7 @@
     info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>',
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+    sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
     chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
   };
   function icon(name) {
@@ -135,9 +144,10 @@
     orb = new window.Orb($("orbCanvas"), {
       radius: (w, h) => Math.min(0.36, 170 / Math.max(1, Math.min(w, h))),
       still: $("stageStill"), sun: $("stageSun"),
+      onTouch: () => { if (voice) voice.stop(); },        // a touch on the Earth stops her speaking
     });
   }
-  function orbState(name) { if (orb) orb.setState(name); }
+  function orbState(name, level) { if (orb) orb.setState(name, level || null); }
 
   // ------------------------------------------------------------------ panels: resize, hide, fold
   const SIDE = { min: 220, max: 440, start: 268 };
@@ -265,6 +275,7 @@
     if (on) els.usedUpText.textContent = text;
     els.input.disabled = on;
     els.sendBtn.disabled = on || busy;
+    els.micBtn.disabled = on;
     document.querySelectorAll(".sample, .welcome-sample").forEach((b) => { b.disabled = on; });
   }
 
@@ -452,9 +463,18 @@
     }
     const tools = el("div", "tools");
     if (chartDiv) {
-      requestAnimationFrame(() => Plotly.newPlot(chartDiv, a.chart.data, chartLayout(a.chart.layout), {
-        responsive: true, displaylogo: false, modeBarButtonsToRemove: ["select2d", "lasso2d", "toImage"],
-      }));
+      requestAnimationFrame(() => {
+        Plotly.newPlot(chartDiv, a.chart.data, chartLayout(a.chart.layout), {
+          responsive: true, displaylogo: false, modeBarButtonsToRemove: ["select2d", "lasso2d", "toImage"],
+        });
+        // Plotly follows the window's size, not its box's: after a panel is dragged or the Earth
+        // is hidden, the chart kept its old width and ran past its card (owner, 25 Dec 2026).
+        let pending = 0;
+        new ResizeObserver(() => {
+          cancelAnimationFrame(pending);
+          pending = requestAnimationFrame(() => { if (chartDiv.isConnected) Plotly.Plots.resize(chartDiv); });
+        }).observe(chartDiv);
+      });
       tools.appendChild(iconButton("Download PNG", "image", () => Plotly.downloadImage(chartDiv, {
         format: "png", width: 1400, height: 750, filename: "emole_" + slug(a.resolved || a.question),
       })));
@@ -470,6 +490,9 @@
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }));
+    }
+    if (voice && voice.canSpeak() && a.spoken && a.spoken.length) {
+      tools.appendChild(iconButton("Listen", "sound", () => { voice.unlock(); voice.speak(a.spoken, { intro: a.intro }); }));
     }
     if (typeof a.seconds === "number") tools.appendChild(el("span", "meta", `Answered in ${a.seconds} s`));
     if (tools.childNodes.length) card.appendChild(tools);
@@ -516,11 +539,25 @@
     els.orbStatus.textContent = on ? "Thinking" : "Ready";
     orbState(on ? "thinking" : "idle");
   }
+  function voiceState(name, level) {
+    // From voice.js: listening, speaking or idle. While an answer is on its way, keep "Thinking".
+    if (busy && name === "idle") { orbState("thinking"); els.orbStatus.textContent = "Thinking"; return; }
+    if (name === "preparing") {                    // Kokoro is making her first sentence
+      orbState("thinking");
+      els.orbStatus.textContent = "Getting ready to speak";
+      return;
+    }
+    orbState(name, level);
+    els.orbStatus.textContent = { listening: "Listening", speaking: "Speaking" }[name] || (busy ? "Thinking" : "Ready");
+    els.micBtn.setAttribute("aria-pressed", String(name === "listening"));
+  }
 
   // ------------------------------------------------------------------ asking
-  async function send(question) {
+  async function send(question, options = {}) {
     question = (question || "").trim();
+    cancelReview();
     if (!question || busy) return;
+    if (voice) voice.stop();
     if (me.mode === "public" && usage && usage.remaining <= 0) { paintUsage(); return; }
     setBusy(true);
     els.input.value = "";
@@ -534,15 +571,19 @@
     waiting.appendChild(card);
     els.messages.appendChild(waiting);
     scrollDown();
+    let answered = null;
     try {
-      if (me.mode === "public") await askPublic(question);
-      else await askInChat(question);
+      answered = me.mode === "public" ? await askPublic(question) : await askInChat(question);
     } catch (e) {
       toast(e.message);
     }
     waiting.remove();
     scrollDown();
     setBusy(false);
+    // Speak it when the switch is on, or when the question was spoken (a voice conversation).
+    if (answered && voice && voice.canSpeak() && (speakAnswers || options.spoken) && answered.spoken) {
+      voice.speak(answered.spoken, { intro: answered.intro });
+    }
     if (!els.input.disabled && window.matchMedia("(min-width: 861px)").matches) els.input.focus();
   }
 
@@ -552,7 +593,7 @@
     if (r.status === 429) {
       if (r.body.kind === "demo_full") addDemoFull(r.body.message);
       else addNotice(r.body.message);
-      return;
+      return null;
     }
     if (!r.ok) throw new Error(detail(r.body) || `Request failed (${r.status})`);
     const a = { ...r.body.answer, question };
@@ -561,16 +602,19 @@
       history.push(a.resolved || question);
       history = history.slice(-3);
     }
+    return a;
   }
 
   async function askInChat(question) {
     if (!currentChat) await newChat(false);           // keep the question already on screen
     const chat = currentChat;
     const res = await getJSON(`/api/chats/${chat.id}/ask`, { method: "POST", json: { question } });
-    if (currentChat && currentChat.id === chat.id) addAnswer({ ...res.assistant, question });
+    const a = { ...res.assistant, question };
+    if (currentChat && currentChat.id === chat.id) addAnswer(a);
     chat.title = res.title;
     chats = [chat, ...chats.filter((c) => c.id !== chat.id)];
     renderChatList();
+    return a;
   }
 
   // ------------------------------------------------------------------ saved chats (local and team)
@@ -706,6 +750,70 @@
     window.location.href = "/login";
   });
 
+  // ------------------------------------------------------------------ voice (group 3)
+  function setHint(text) { els.hint.textContent = text || HINT; }
+  function cancelReview() {
+    clearInterval(reviewTimer);
+    reviewTimer = null;
+    els.review.classList.add("hidden");
+  }
+  function startReview(text) {
+    // A spoken question waits a moment in the box, so a misheard word can be fixed (E-160).
+    els.input.value = text;
+    autoGrow();
+    let left = REVIEW_SECONDS;
+    const paint = () => { els.reviewText.textContent = `Sending in ${left}...`; };
+    paint();
+    els.review.classList.remove("hidden");
+    reviewTimer = setInterval(() => {
+      left -= 1;
+      if (left <= 0) { cancelReview(); send(els.input.value, { spoken: true }); } else paint();
+    }, 1000);
+  }
+  function setupVoice() {
+    if (!window.EmoleVoice || !me.voice) return;
+    voice = new window.EmoleVoice(me.voice, { onState: voiceState });
+    const unlock = () => voice.unlock();
+    document.addEventListener("pointerdown", unlock, { once: true });
+    document.addEventListener("keydown", unlock, { once: true });
+    if (voice.canSpeak()) {
+      speakAnswers = !!store.get("speak", false);
+      els.speakSwitch.setAttribute("aria-checked", String(speakAnswers));
+      els.speakSwitch.classList.remove("hidden");
+      els.speakSwitch.addEventListener("click", () => {
+        speakAnswers = !speakAnswers;
+        els.speakSwitch.setAttribute("aria-checked", String(speakAnswers));
+        store.set("speak", speakAnswers);
+        if (!speakAnswers) voice.stop();
+      });
+    }
+    if (me.voice.intro_clip) {
+      $("introBtn").classList.remove("hidden");
+      $("introBtn").addEventListener("click", () => {
+        voice.unlock();
+        voice.speak([me.voice.intro_text], { intro: true });
+      });
+    }
+    if (voice.canListen()) {
+      els.micBtn.classList.remove("hidden");
+      els.micBtn.addEventListener("click", () => {
+        voice.unlock();
+        if (voice.listening) { voice.stopListening(); return; }
+        cancelReview();
+        setHint(voice.sendsAudioAway()
+          ? "Listening... Your browser turns speech into text; in Chrome the recording goes to Google to do it. Tap the microphone again when you finish."
+          : "Listening on this computer... Tap the microphone again when you finish (30 seconds at most).");
+        voice.listen({
+          onText: (text) => { els.input.value = text; autoGrow(); },
+          onDone: (text) => { setHint(); if (text && text.trim()) startReview(text.trim()); },
+          onError: (message) => { setHint(); toast(message); },
+        });
+      });
+    }
+    els.input.addEventListener("input", () => { if (reviewTimer) cancelReview(); });
+    $("reviewCancel").addEventListener("click", () => { cancelReview(); els.input.focus(); });
+  }
+
   // ------------------------------------------------------------------ start
   async function refreshMe() {
     me = await getJSON("/api/me");
@@ -736,6 +844,7 @@
         $("who").classList.remove("hidden");
         $("logoutBtn").classList.remove("hidden");
       }
+      setupVoice();
       await loadSamples();
       const asked = sampleFromAddress();
       if (!isPublic) {

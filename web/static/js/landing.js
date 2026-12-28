@@ -38,6 +38,13 @@
     }
     $("heroNote").textContent = (NOTES[site.mode] || NOTES.public)(site);
 
+    // Her recorded introduction (E-158): shown only once the clip has been made and approved.
+    if (site.voice && site.voice.intro_clip) {
+      const clip = new Audio(site.voice.intro_clip);
+      $("hearName").classList.remove("hidden");
+      $("hearName").addEventListener("click", () => { clip.currentTime = 0; clip.play(); });
+    }
+
     for (const a of document.querySelectorAll('[data-link="github"]')) a.href = site.links.github;
 
     // "Watch the demo": a real link once Step 6 sets the video's address; until then a note.

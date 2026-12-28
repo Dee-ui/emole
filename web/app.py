@@ -32,7 +32,7 @@ from urllib.parse import urlsplit
 
 import plotly
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
@@ -40,9 +40,10 @@ from starlette.middleware.sessions import SessionMiddleware
 from emole import config
 from emole.data import coverage, sources
 from emole.evaluation import security
-from emole.pipeline import catalog, engine, llm, prompts
-from web import auth, store
+from emole.pipeline import catalog, engine, llm, prompts, responder
+from web import auth, store, voice
 from web.limits import Limiter
+from web.speech_text import speech_chunks
 
 WEB_DIR = Path(__file__).resolve().parent
 STATIC = WEB_DIR / "static"
@@ -71,6 +72,21 @@ class AskIn(BaseModel):
 
 class ChatAskIn(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
+
+
+class SpeakIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1200)
+
+
+PHONEME_LETTERS = r"^[ˈˌːaæɑɐɒbdðeəɛɜfɡhiɪjklmnŋoɔprɹsʃtθuʊʌvwzʒ ]+$"   # sounds Kokoro knows
+
+
+class TryIn(BaseModel):
+    """The voice test page (local mode): one candidate voice and way of saying her name."""
+    voice: str = Field(min_length=4, max_length=20, pattern=r"^[ab][fm]_[a-z]+$")
+    phonemes: str = Field(min_length=2, max_length=40, pattern=PHONEME_LETTERS)
+    text: str = Field(default="Hello, I'm Emolé, an expert on Movement, Output, Life and Energy.",
+                      max_length=300)
 
 
 class LoginIn(BaseModel):
@@ -167,7 +183,8 @@ def shape(out: dict) -> dict:
     field with textContent). Notes written by code are kept apart from the sentence."""
     df, chart, sql = out.get("df"), out.get("chart"), out.get("sql")
     csv = df.to_csv(index=False) if df is not None and len(df) > 1 else None
-    return {"kind": out.get("kind", "error"), "sentence": out.get("sentence") or out.get("text") or "",
+    kind, sentence = out.get("kind", "error"), out.get("sentence") or out.get("text") or ""
+    return {"kind": kind, "sentence": sentence, "spoken": speech_chunks(sentence, kind),
             "notes": [str(n) for n in out.get("notes") or []], "text": out.get("text") or "",
             "resolved": out.get("resolved"), "sql": sql if sql and sql != "NO_SQL" else None,
             "chart": json.loads(chart["figure"]) if chart else None, "csv": csv,
@@ -271,6 +288,8 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
                 print(f"\nWARNING: {e}\n")
         if warm_up and config.LLM_WARM_UP:
             llm.warm_up()
+        if warm_up:
+            voice.warm_up(mode)
         if announce:
             print(ready_message(mode))
         yield
@@ -291,7 +310,9 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
                 size = int(request.headers.get("content-length") or 0)
             except ValueError:
                 size = config.MAX_REQUEST_BYTES + 1
-            if size > config.MAX_REQUEST_BYTES:
+            recording = request.url.path == "/api/voice/transcribe"      # a short voice clip (local)
+            cap = config.MAX_AUDIO_BYTES if recording else config.MAX_REQUEST_BYTES
+            if size > cap:
                 return JSONResponse({"detail": "Request too large"}, status_code=413)
         # 3. Signed-in modes: every /api address except sign-in needs a session.
         path = request.url.path
@@ -341,6 +362,9 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
         if config.SPEED_LOG and out.get("speed"):
             print(out["speed"])
         payload, used = shape(out), bool(out.get("used_model"))
+        # Her introduction: the page plays the recorded clip instead of a browser voice (E-158).
+        payload["intro"] = payload["kind"] == "chat" and bool(responder.WHO.search(question)
+                                                               or responder.GREETING.search(question))
         if payload["kind"] in CACHE_KINDS:
             memory.put(key, {"payload": payload, "used_model": used})
         return payload, used
@@ -423,7 +447,7 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
     def me(request: Request):
         body = {"mode": mode, "login_needed": login_needed, "coverage": coverage_line(), "links": links(),
                 "user": request.session.get("user"), "name": request.session.get("name"),
-                "role": request.session.get("role"), "usage": None}
+                "role": request.session.get("role"), "usage": None, "voice": voice_info()}
         if mode == "public":
             visitor = request.session.setdefault("visitor", secrets.token_urlsafe(16))
             body["usage"] = limiter.status(visitor, client_ip(request))
@@ -439,11 +463,86 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
                    for i, s in enumerate(samples) if s.get("landing")]
         return {"mode": mode, "login_needed": login_needed, "daily_limit": limiter.daily_limit,
                 "coverage": coverage_line(), "links": links() | {"github": config.GITHUB_URL},
-                "attacks": facts["attacks"], "accuracy": facts["accuracy"], "landing_samples": landing}
+                "attacks": facts["attacks"], "accuracy": facts["accuracy"], "landing_samples": landing,
+                "voice": voice_info()}
 
     @app.get("/api/credits")
     def get_credits():
         return {"credits": credits_list()}
+
+    # ------------------------------------------------------------------ voice (Step 4 group 3)
+    def voice_info() -> dict:
+        """What the page needs to speak and listen. Cheap: no model is loaded here."""
+        clip = "/static/audio/emole_intro.wav" if config.INTRO_CLIP.exists() else None
+        return voice.status(mode) | {"name_spelling": config.BROWSER_NAME_SPELLING, "intro_clip": clip,
+                                     "intro_text": config.INTRO_TEXT}
+
+    @app.get("/api/voice")
+    def voice_status():
+        return voice_info()
+
+    def local_voice(kind: str):
+        if voice.status(mode)[kind] == "browser":
+            raise HTTPException(404, "This copy of Emolé uses the browser's own speech.")
+
+    @app.post("/api/voice/speak")
+    def speak(body: SpeakIn):
+        """Kokoro on this computer: the spoken text (already rewritten for speech) as a WAV clip."""
+        local_voice("tts")
+        try:
+            audio = voice.synthesize(body.text)
+        except voice.VoiceNotReady as e:
+            raise HTTPException(503, str(e)) from None
+        return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/voice/transcribe")
+    async def transcribe(request: Request):
+        """Whisper on this computer: a short recording from the microphone as text."""
+        local_voice("stt")
+        if not request.headers.get("content-type", "").startswith(("audio/", "video/webm")):
+            raise HTTPException(415, "Send the recording as audio.")
+        audio = bytearray()
+        async for chunk in request.stream():               # read at most MAX_AUDIO_BYTES
+            audio += chunk
+            if len(audio) > config.MAX_AUDIO_BYTES:
+                raise HTTPException(413, "That recording is too long. Please keep it under 30 seconds.")
+        if len(audio) < 200:
+            raise HTTPException(400, "The recording was empty. Hold the microphone button and speak.")
+        from starlette.concurrency import run_in_threadpool
+        try:
+            text = await run_in_threadpool(voice.transcribe, bytes(audio))
+        except voice.VoiceNotReady as e:
+            raise HTTPException(503, str(e)) from None
+        except ValueError as e:
+            raise HTTPException(413, str(e)) from None
+        return {"text": text}
+
+    @app.get("/api/voice/voices")
+    def voice_list():
+        """Local mode, for the voice test page: Kokoro's female English voices."""
+        if mode != "local":
+            raise HTTPException(404, "Not found")
+        local_voice("tts")
+        names = voice._tts().voices()
+        return {"voices": [v for v in names if v.startswith(("af_", "bf_"))], "current": config.TTS_VOICE,
+                "phonemes": config.NAME_PHONEMES, "spelling": config.BROWSER_NAME_SPELLING}
+
+    @app.post("/api/voice/try")
+    def voice_try(body: TryIn):
+        """Local mode, for the voice test page: one candidate, as a WAV clip."""
+        if mode != "local":
+            raise HTTPException(404, "Not found")
+        local_voice("tts")
+        from web.speech_text import to_speech
+        audio = voice.synthesize(to_speech(body.text), voice=body.voice, name=body.phonemes)
+        return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+    @app.get("/voice-test")
+    def voice_test_page():
+        """Local mode only: the owner compares browser voices and spellings of her name (E-159)."""
+        if mode != "local":
+            raise HTTPException(404, "Not found")
+        return FileResponse(STATIC / "voice-test.html")
 
     # ------------------------------------------------------------------ data about the data
     @app.get("/api/samples")

@@ -20,6 +20,14 @@
     <span class="tagline">Expert on Movement, Output, Life and Energy</span>
     <span class="mode-pill" id="modePill"></span>
     <span class="spacer"></span>
+    <button class="ghost-btn hidden" id="introBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+      Hear her intro
+    </button>
+    <button class="switch hidden" id="speakSwitch" type="button" role="switch" aria-checked="false">
+      <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+      Speak answers
+    </button>
     <span class="counter hidden" id="counter" aria-live="polite"></span>
     <span class="who hidden" id="who"></span>
     <button class="ghost-btn hidden" id="logoutBtn" type="button">Sign out</button>
@@ -105,11 +113,18 @@
           <form class="composer" id="composer">
             <label for="input" class="visually-hidden">Your question</label>
             <textarea id="input" rows="1" maxlength="1000" placeholder="Ask about a country, a region or a trend..."></textarea>
+            <button type="button" class="round mic hidden" id="micBtn" aria-label="Speak your question" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            </button>
             <button type="submit" class="round send" id="sendBtn" aria-label="Send">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
             </button>
           </form>
-          <p class="hint">Enter to send, Shift+Enter for a new line.</p>
+          <div class="review hidden" id="review" role="status">
+            <span id="reviewText"></span>
+            <button type="button" class="link-btn" id="reviewCancel">Edit first</button>
+          </div>
+          <p class="hint" id="hint">Enter to send, Shift+Enter for a new line.</p>
         </div>
       </section>
     </main>
@@ -128,6 +143,7 @@
 
   <script src="/vendor/plotly.min.js"></script>
   <script src="/static/js/orb.js"></script>
+  <script src="/static/js/voice.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>

@@ -302,3 +302,35 @@ GITHUB_URL = "https://github.com/Dee-ui/emole"
 # injection suite, which CI runs on every push and which must all be blocked.
 SITE_ACCURACY_RUN = PROJECT_ROOT / "docs" / "evidence" / "step3" / "eval" / \
     "gemini_gemini-3.5-flash-lite__20261212_073106"
+
+# ---------------------------------------------------------------------------
+# VOICE (Step 4 group 3, decisions E-155 to E-160; the earlier build's settings, made female)
+# ---------------------------------------------------------------------------
+# Two ways to speak and listen, chosen by what is installed, never by a switch to forget:
+#   local and team modes, with requirements-voice.txt and the models downloaded:
+#       listening: Whisper on this computer; speaking: Kokoro on this computer
+#   otherwise (always in public mode): the browser's own speech, free for the server
+# Downloaded models live in models/ (git-ignored); scripts/download_models.py fetches them.
+MODELS_DIR = PROJECT_ROOT / "models"
+KOKORO_DIR = MODELS_DIR / "kokoro"
+KOKORO_MODEL = KOKORO_DIR / "kokoro-v1.0.onnx"
+KOKORO_VOICES = KOKORO_DIR / "voices-v1.0.bin"
+STT_MODEL = os.environ.get("EMOLE_STT_MODEL", "small.en")    # the earlier build's best balance
+STT_DIR = MODELS_DIR / "whisper" / STT_MODEL
+STT_BEAM_SIZE = 3
+MAX_RECORDING_SECONDS = 30
+MAX_AUDIO_BYTES = 2 * 1024 * 1024                           # about 30 s of compressed speech, with room
+VOICE_ON = _env_bool("EMOLE_VOICE", True)       # local and team: Whisper and Kokoro, if present
+
+# Her voice, and how she says her own name. PENDING the owner's listening check (Q-30):
+# scripts/try_voice.py renders the candidates; the approved choices replace these defaults.
+TTS_VOICE = os.environ.get("EMOLE_TTS_VOICE", "af_heart")  # a female voice in Kokoro v1.0
+TTS_SPEED = 1.0
+NAME_PHONEMES = os.environ.get("EMOLE_NAME_PHONEMES", "ˈiːmɔːlɛ")   # "ee-maw-leh"
+BROWSER_NAME_SPELLING = os.environ.get("EMOLE_NAME_SPELLING", "Ee-maw-leh")   # for browser voices
+INTRO_CLIP = PROJECT_ROOT / "web" / "static" / "audio" / "emole_intro.wav"   # scripts/make_intro_audio.py
+INTRO_TEXT = "I'm Emolé. An expert on Movement, Output, Life and Energy."
+
+# What is said aloud: the first sentences of an answer, never a table or a list.
+MAX_SPOKEN_CHARS = 600
+SPEECH_ROUND_FROM = 1_000_000          # 23,160,068 is said "about twenty-three point two million"
