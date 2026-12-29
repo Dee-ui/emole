@@ -560,6 +560,7 @@
   async function send(question, options = {}) {
     question = (question || "").trim();
     cancelReview();
+    if (voice && !els.hint.textContent.startsWith("Enter")) setHint();
     if (!question || busy) return;
     if (voice) voice.stop();
     if (me.mode === "public" && usage && usage.remaining <= 0) { paintUsage(); return; }
@@ -586,7 +587,7 @@
     setBusy(false);
     // Speak it when the switch is on, or when the question was spoken (a voice conversation).
     if (answered && voice && voice.canSpeak() && (speakAnswers || options.spoken) && answered.spoken) {
-      voice.speak(answered.spoken, { intro: answered.intro });
+      voice.speak(answered.spoken, { intro: answered.intro, recording: answered.recording });
     }
     if (!els.input.disabled && window.matchMedia("(min-width: 861px)").matches) els.input.focus();
   }
@@ -778,8 +779,9 @@
     if (!window.EmoleVoice || !me.voice) return;
     voice = new window.EmoleVoice(me.voice, { onState: voiceState });
     const unlock = () => voice.unlock();
-    document.addEventListener("pointerdown", unlock, { once: true });
-    document.addEventListener("keydown", unlock, { once: true });
+    // Every kind of first touch, until one works: a phone counts a finger as "the visitor
+    // acted" only when it lifts, so listening for the press alone failed there (E-183).
+    for (const kind of ["pointerdown", "pointerup", "click", "keydown"]) document.addEventListener(kind, unlock);
     if (voice.canSpeak()) {
       speakAnswers = !!store.get("speak", false);
       els.speakSwitch.setAttribute("aria-checked", String(speakAnswers));
@@ -815,8 +817,11 @@
         });
       });
     }
-    els.input.addEventListener("input", () => { if (reviewTimer) cancelReview(); });
-    $("reviewCancel").addEventListener("click", () => { cancelReview(); els.input.focus(); });
+    // Any of these means "let me edit": a click or tap in the box, moving into it with Tab,
+    // or typing. The words stay in the box until Enter or the arrow is pressed (E-182).
+    const edit = () => { if (reviewTimer) { cancelReview(); setHint("Edit your question, then press Enter or the arrow to send it."); } };
+    for (const kind of ["pointerdown", "focus", "input"]) els.input.addEventListener(kind, edit);
+    $("reviewCancel").addEventListener("click", () => { edit(); els.input.focus(); });
   }
 
   // "Load her voice" (public mode, E-165): Kokoro downloaded once into this browser.

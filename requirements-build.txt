@@ -1,0 +1,6 @@
+# requirements-build.txt: used only while the Docker image is being built, then left behind
+# (Step 5): the Parquet reader for the data snapshot, and the tools that pack the site's files.
+pyarrow==26.0.1        # reads data/processed/*.parquet to build the database
+requests==2.34.2       # imported by the data build (nothing is downloaded with it here)
+brotli==1.2.1          # packs scripts, styles and pages (scripts/pack_static.py)
+Pillow==13.0.0         # makes the small copies of the Earth maps

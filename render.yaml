@@ -1,0 +1,37 @@
+# render.yaml: how Render runs the public demo (Step 5, decision E-176).
+# In Render: New > Blueprint > pick this repository > Apply. Render reads this file, asks for
+# the two keys once, builds the Dockerfile and starts the site. Every setting is explained in
+# docs/DEPLOYMENT.md. NO key is ever written in this file.
+services:
+  - type: web
+    name: emole
+    runtime: docker
+    plan: free                      # 512 MB of memory, a tenth of a processor core, sleeps when quiet
+    region: virginia                # the nearest US region to Nigeria (outside Europe: see E-179)
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz       # Render sends visitors to a new version only once this answers
+    autoDeployTrigger: checksPass   # a push to main goes live only after CI is green
+    buildFilter:                    # a change to these alone does not use up free build minutes
+      ignoredPaths:
+        - docs/*.md
+        - README.md
+        - tests/test_*.py
+        - .github/**
+    envVars:
+      - key: EMOLE_MODE
+        value: public
+      - key: GEMINI_API_KEY         # typed into Render's page once, never here
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SESSION_SECRET         # signs the visitors' cookies; Render makes it up itself
+        generateValue: true
+      - key: EMOLE_COOKIE_SECURE    # cookies only over https, and browsers told to insist on it
+        value: "true"
+      - key: EMOLE_CLIENT_IP_HEADER # the visitor's address, written by Render's front door
+        value: cf-connecting-ip
+      - key: EMOLE_COUNTRY_HEADER   # the visitor's country, from the same place (E-179)
+        value: cf-ipcountry
+      - key: EMOLE_DB_MEMORY        # one query may use this much of the 512 MB
+        value: 128MB

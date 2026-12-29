@@ -14,7 +14,9 @@ What it puts in web/static/vendor/ (git-ignored, about 24 MB, so never committed
     ort-wasm-simd-threaded.jsep.mjs     ONNX Runtime Web, the engine Transformers.js uses
     ort-wasm-simd-threaded.jsep.wasm      (the same version, shipped in the same package)
     phonemizer.js                       phonemizer 1.2.1: words to sounds, with eSpeak NG
-    LICENSE-transformers.txt, LICENSE-phonemizer.txt
+    plotly-basic.min.js                 the chart library's small edition (Step 5): a quarter of
+                                        the full size, same version, same charts
+    LICENSE-transformers.txt, LICENSE-phonemizer.txt, LICENSE-plotly.txt
 
 The model itself (92.4 MB) is NOT downloaded here: the visitor's browser fetches it from
 Hugging Face, pinned to one exact version (config.BROWSER_TTS_REVISION), so this site's
@@ -70,6 +72,18 @@ PACKAGES = {
             "package/LICENSE": (
                 "LICENSE-phonemizer.txt",
                 "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"),
+        },
+    ),
+    # The chart library, "basic" edition: lines, bars and pies, all that Emolé draws (E-178).
+    "https://registry.npmjs.org/plotly.js-basic-dist-min/-/plotly.js-basic-dist-min-3.7.0.tgz": (
+        "671aa70a322bd6222a233be824d0f148c08f08c3cc64c85d1a409bd89d17a39d",
+        {
+            "package/plotly-basic.min.js": (
+                "plotly-basic.min.js",
+                "c23b03591a6bdad0bd0f47a0c5c52305a5519812b73ce254be65cd841553c9c2"),
+            "package/LICENSE": (
+                "LICENSE-plotly.txt",
+                "8c45d9eaf50c2f72dd9c7ab9ef440788ba58a3538484b5c51c1f17d5128752e7"),
         },
     ),
 }

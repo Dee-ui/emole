@@ -14,5 +14,6 @@
 *.woff2 binary
 *.jpg binary
 *.wav binary
+*.mp3 binary
 *.onnx binary
 *.zip binary

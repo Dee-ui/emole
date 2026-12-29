@@ -79,6 +79,19 @@
     return null;
   }
 
+  // The levels of any recorded clip: read directly from a WAV, or decoded by the browser (MP3).
+  async function levelsOf(buffer) {
+    const wav = readWav(buffer);
+    if (wav) return envelope(wav.samples, wav.rate);
+    try {
+      const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const sound = await new Offline(1, 1, 24000).decodeAudioData(buffer);
+      return envelope(sound.getChannelData(0), sound.sampleRate);
+    } catch (e) {
+      return null;                                 // it still plays; the waves keep a steady level
+    }
+  }
+
   // Samples from her voice in the browser, as a WAV file the audio element can play.
   function toWav(samples, rate) {
     const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
@@ -105,7 +118,9 @@
     this.listening = null;
     this.Recognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
     this.own = { state: "off", worker: null, jobs: new Map(), next: 1, use: true };
-    this.introLevels = null;
+    this.clips = new Map();                        // recorded clips, once fetched
+    this.silent = new Set();                       // voices that did not answer
+    this.saying = [];                              // sentences handed to the browser (kept: see below)
   }
 
   // Call from a click or key press. Browsers let a page play sound only after the visitor
@@ -113,7 +128,7 @@
   // clip after, even one that arrives seconds later (Edge is strict about this).
   Voice.prototype.unlock = function () {
     const player = this.audioElement();
-    if (!this.unlocked) {
+    if (!this.unlocked && !this.finish) {          // never while a clip is playing
       const silence = URL.createObjectURL(toWav(new Float32Array(240), 24000));
       player.src = silence;
       const done = () => URL.revokeObjectURL(silence);
@@ -230,19 +245,37 @@
     const token = this.token;
     let rest = (chunks || []).slice();
     if (!rest.length) return;
-    if (options.intro && this.info.intro_clip) {
-      // The recorded introduction, then whatever follows the sentence that holds her name.
-      await this.playClip({ url: this.info.intro_clip, levels: await this.introEnvelope() }, token);
+    if (options.recording) {                       // the whole reply was recorded: one clip, no pauses
+      const clip = await this.recorded(options.recording);
       if (token !== this.token) return;
-      const at = rest.findIndex((c) => HAS_NAME.test(c));
-      rest = at >= 0 ? rest.slice(at + 1) : rest;
+      if (clip) {
+        await this.playClip(clip, token);
+        if (token === this.token) this.state("idle");
+        return;
+      }
     }
     const make = this.info.tts === "kokoro" ? (t) => this.serverClip(t)
       : this.ownVoiceReady() ? (t) => this.ownClip(t) : null;
+    let next = null;
+    if (options.intro && this.info.intro_clip) {
+      // The recorded introduction, then whatever follows the sentence that holds her name.
+      const at = rest.findIndex((c) => HAS_NAME.test(c));
+      rest = at >= 0 ? rest.slice(at + 1) : rest;
+      // The next sentence is made WHILE the introduction plays. It used to start only after,
+      // which was the pause the owner heard after her first sentence (E-183).
+      if (make && rest.length) next = make(rest[0]);
+      const intro = await this.recorded(this.info.intro_clip);
+      if (token !== this.token) return;
+      if (intro) await this.playClip(intro, token);
+      if (token !== this.token) return;
+    }
     if (make && rest.length) {
       // Each sentence is made while the one before it plays.
-      this.state("preparing");
-      let next = make(rest[0]);
+      if (!next) next = make(rest[0]);
+      let waiting = true;
+      next.then(() => { waiting = false; });
+      await Promise.resolve();
+      if (waiting) this.state("preparing");
       for (let i = 0; i < rest.length; i++) {
         const clip = await next;
         if (token !== this.token) { if (clip) URL.revokeObjectURL(clip.url); return; }
@@ -255,11 +288,8 @@
         }
         if (token !== this.token) return;
       }
-    } else {
-      for (const chunk of rest) {
-        if (token !== this.token) return;
-        await this.speakBrowser(chunk, token);
-      }
+    } else if (rest.length) {
+      await this.speakBrowserAll(rest, token);
     }
     if (token === this.token) this.state("idle");
   };
@@ -291,16 +321,17 @@
       : null);
   };
 
-  Voice.prototype.introEnvelope = async function () {
-    if (this.introLevels) return this.introLevels;
-    try {
-      const res = await fetch(this.info.intro_clip);
-      const wav = readWav(await res.arrayBuffer());
-      this.introLevels = wav ? envelope(wav.samples, wav.rate) : null;
-    } catch (e) {
-      this.introLevels = null;
+  // A recorded clip (her introduction, a fixed reply), fetched once and then kept, so it
+  // starts at once the next time. Resolves with null when it cannot be fetched.
+  Voice.prototype.recorded = function (url) {
+    if (!this.clips.has(url)) {
+      this.clips.set(url, fetch(url).then(async (res) => {
+        if (!res.ok) throw new Error("no clip");
+        const blob = await res.blob();
+        return { url: URL.createObjectURL(blob), levels: await levelsOf(await blob.arrayBuffer()) };
+      }).catch(() => { this.clips.delete(url); return null; }));
     }
-    return this.introLevels;
+    return this.clips.get(url);
   };
 
   // Plays one clip on the one audio element; the Earth follows its levels as it plays.
@@ -327,7 +358,7 @@
   };
 
   Voice.prototype.pickVoice = function () {
-    const voices = window.speechSynthesis.getVoices();
+    const voices = window.speechSynthesis.getVoices().filter((v) => !this.silent.has(v.name));
     let chosen = null;
     try { chosen = window.localStorage.getItem("emole.browserVoice"); } catch (e) { chosen = null; }
     if (chosen) {
@@ -342,37 +373,99 @@
       voices.find((x) => /^en[-_]GB/i.test(x.lang)) || voices.find((x) => /^en/i.test(x.lang)) || null;
   };
 
-  Voice.prototype.speakBrowser = function (text, token) {
+  Voice.prototype.speakBrowser = function (text, token) { return this.speakBrowserAll([text], token); };
+
+  // The browser's own voices. Four habits of real browsers are handled here (E-183):
+  //   - Edge's best voices are made on Microsoft's servers, one request per piece of text, so
+  //     short sentences are joined into longer pieces and all pieces are queued at once;
+  //     asking for each only when the last one ended left a silence between them.
+  //   - Edge and Chrome can lose a sentence that is asked for right after a "stop".
+  //   - The list of voices is empty for a moment after the page opens.
+  //   - A voice sometimes never starts (its server did not answer). After 5 silent seconds
+  //     the same words are said by a voice that lives on the device, if there is one.
+  Voice.prototype.speakBrowserAll = async function (texts, token) {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    if (synth.speaking || synth.pending) synth.cancel();
+    await this.voicesReady();
+    await new Promise((r) => setTimeout(r, 60));
+    if (token !== this.token) return;
+    const pieces = [];
+    for (const t of texts) {
+      const said = t.replace(NAME, this.info.name_spelling || "imaulleh");
+      const last = pieces.length - 1;
+      if (last >= 0 && pieces[last].length + said.length < 170) pieces[last] += " " + said;
+      else pieces.push(said);                      // under about 15 s each: Chrome cuts longer ones off
+    }
+    this.state("preparing");
+    const best = this.pickVoice();
+    const left = await this.sayPieces(pieces, best, token);
+    if (left.length && token === this.token) {
+      if (best) this.silent.add(best.name);        // not tried again until the page is reloaded
+      const local = synth.getVoices().find((v) => v.localService && /^en/i.test(v.lang) && v !== best);
+      if (local) await this.sayPieces(left, local, token);
+    }
+  };
+
+  Voice.prototype.voicesReady = function () {
+    const synth = window.speechSynthesis;
+    if (synth.getVoices().length) return Promise.resolve();
     return new Promise((resolve) => {
-      if (!("speechSynthesis" in window)) return resolve();
-      const said = text.replace(NAME, this.info.name_spelling || "imaulleh");
-      const u = new SpeechSynthesisUtterance(said);
-      const v = this.pickVoice();
-      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-GB";
+      const done = () => { synth.removeEventListener("voiceschanged", done); resolve(); };
+      synth.addEventListener("voiceschanged", done);
+      setTimeout(done, 1000);
+    });
+  };
+
+  // Says the pieces in order. Resolves with the pieces that never started ([] when all is well).
+  Voice.prototype.sayPieces = function (pieces, voice, token) {
+    return new Promise((resolve) => {
+      const synth = window.speechSynthesis;
       // A made-up level: a lift on every word, easing down, with a soft timer when a voice
       // sends no word events (some do not), so the orb still breathes with her speech.
-      let level = 0, lastWord = 0, timer = null, settled = false;
-      const levelFn = () => level;
-      const ease = () => {
+      let level = 0, lastWord = 0, started = 0, ended = 0, settled = false, watch = null;
+      const ease = setInterval(() => {
         level *= 0.86;
         if (performance.now() - lastWord > 350) level = Math.max(level, 0.25 + 0.2 * Math.random());
-      };
-      const end = () => {
+      }, 60);
+      const end = (left) => {
         if (settled) return;
         settled = true;
-        clearInterval(timer);
-        if (this.finish === end) this.finish = null;
-        resolve();
+        clearInterval(ease);
+        clearTimeout(watch);
+        this.saying = [];
+        if (this.finish === stop) this.finish = null;
+        resolve(left || []);
       };
-      this.finish = end;
-      u.onboundary = () => { lastWord = performance.now(); level = 0.65 + 0.3 * Math.random(); };
-      u.onstart = () => {
-        if (token !== this.token) return;
-        timer = setInterval(ease, 60);
-        this.state("speaking", levelFn);
+      const stop = () => end([]);
+      const guard = () => {                        // nothing has started for 5 seconds
+        clearTimeout(watch);
+        watch = setTimeout(() => { const left = pieces.slice(ended); synth.cancel(); end(left); }, 5000);
       };
-      u.onend = u.onerror = end;
-      window.speechSynthesis.speak(u);
+      this.finish = stop;
+      // Kept in this.saying: a browser may forget an utterance nothing points to, and its
+      // "ended" event is then never sent.
+      this.saying = pieces.map((text) => {
+        const u = new SpeechSynthesisUtterance(text);
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = "en-GB";
+        u.onboundary = () => { lastWord = performance.now(); level = 0.65 + 0.3 * Math.random(); };
+        u.onstart = () => {
+          clearTimeout(watch);
+          started += 1;
+          if (token === this.token && !settled) this.state("speaking", () => level);
+        };
+        u.onend = () => { ended += 1; if (ended >= pieces.length) end([]); else guard(); };
+        u.onerror = (e) => {
+          if (e.error === "interrupted" || e.error === "canceled") return stop();
+          if (e.error === "not-allowed" && token === this.token) { this.state("blocked"); return stop(); }
+          const left = pieces.slice(ended);
+          synth.cancel();
+          return end(left);
+        };
+        return u;
+      });
+      guard();
+      for (const u of this.saying) synth.speak(u);
     });
   };
 
@@ -405,22 +498,40 @@
     rec.lang = "en-GB";
     rec.interimResults = true;
     rec.maxAlternatives = 1;
-    const mic = await this.micLevel();                 // the orb follows the real microphone level
-    let text = "";
+    // Measuring the loudness opens the microphone a second time. Phones and Edge may then give
+    // the recogniser silence, so there the Earth follows the words as they arrive instead (E-183).
+    const shares = !/Edg|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    let heard = 0;
+    const mic = shares ? await this.micLevel()
+      : { stream: null, level: () => Math.max(0.2, 0.9 - (performance.now() - heard) / 900) };
+    let text = "", failed = false;
     this.listening = { stop: () => rec.stop(), stream: mic.stream };
     this.state("listening", mic.level);
+    rec.onspeechstart = () => { heard = performance.now(); };
     rec.onresult = (e) => {
+      heard = performance.now();
       text = Array.from(e.results).map((r) => r[0].transcript).join(" ").trim();
       handlers.onText(text, e.results[e.results.length - 1].isFinal);
     };
     rec.onerror = (e) => {
-      const why = e.error === "not-allowed" ? "The browser was not allowed to use the microphone."
-        : e.error === "no-speech" ? "I did not hear anything. Try again a little closer to the microphone."
-          : "Listening stopped. Please try again.";
-      handlers.onError(why);
+      failed = true;
+      const why = {
+        "not-allowed": window.isSecureContext ? "The browser was not allowed to use the microphone."
+          : "Browsers allow the microphone only on a secure (https) address. It works on this computer and on the online demo.",
+        "service-not-allowed": "This browser's speech service is switched off. Try Chrome, or type your question.",
+        network: "The browser's speech service did not answer. Check the connection and try again, or type your question.",
+        "no-speech": "I did not hear anything. Try again a little closer to the microphone.",
+        "audio-capture": "No microphone was found.",
+      }[e.error] || "Listening stopped. Please try again.";
+      if (e.error !== "aborted") handlers.onError(why);
     };
-    rec.onend = () => { this.endListening(); handlers.onDone(text); };
-    rec.start();
+    rec.onend = () => { this.endListening(); if (!failed || text) handlers.onDone(text); };
+    try {
+      rec.start();
+    } catch (e) {
+      this.endListening();
+      handlers.onError("Listening could not start. Please try again.");
+    }
   };
 
   Voice.prototype.listenWhisper = async function (handlers) {

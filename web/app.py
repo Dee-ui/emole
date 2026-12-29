@@ -23,6 +23,7 @@ The three modes (EMOLE_MODE in .env, Context 6.2):
 """
 import json
 import mimetypes
+import os
 import secrets
 import threading
 from collections import OrderedDict
@@ -31,25 +32,22 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
-import plotly
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
 from emole import config
 from emole.data import coverage, sources
 from emole.evaluation import security
-from emole.pipeline import catalog, engine, llm, prompts, responder
-from web import auth, store, voice
+from emole.pipeline import catalog, engine, llm, prompts, responder, visualizer
+from web import assets, auth, store, voice
 from web.limits import Limiter
 from web.speech_text import speech_chunks
 
 WEB_DIR = Path(__file__).resolve().parent
 STATIC = WEB_DIR / "static"
 SAMPLES_FILE = STATIC / "samples.json"
-PLOTLY_JS = Path(plotly.__file__).resolve().parent / "package_data" / "plotly.min.js"
 SAMPLE_GROUPS = ("M", "O", "L", "É", "How she behaves")
 SAMPLE_KINDS = ("Ranking", "Trend", "Compare", "Group", "Cross-industry", "Guardrail")
 OPEN_API = ("/api/session", "/api/login", "/api/logout", "/api/site", "/api/credits")  # no sign-in needed
@@ -72,7 +70,7 @@ CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'sel
 # Windows reads these from its registry, which can be wrong or missing; with "nosniff" a wrong
 # type stops a script, so the site states them itself.
 for _type, _ext in (("text/javascript", ".js"), ("text/javascript", ".mjs"), ("application/wasm", ".wasm"),
-                    ("font/woff2", ".woff2"), ("audio/wav", ".wav")):
+                    ("font/woff2", ".woff2"), ("audio/wav", ".wav"), ("audio/mpeg", ".mp3")):
     mimetypes.add_type(_type, _ext)
 
 
@@ -129,6 +127,22 @@ def client_ip(request: Request) -> str:
         elif value.strip():
             return value.strip()
     return request.client.host if request.client else "?"
+
+
+def country_of(request: Request) -> str:
+    """The visitor's two-letter country from the trusted header, or "" when it is not known."""
+    code = request.headers.get(config.COUNTRY_HEADER, "") if config.COUNTRY_HEADER else ""
+    code = code.strip().upper()
+    return code if len(code) == 2 and code.isalpha() and code != "XX" else ""
+
+
+def left_out_for(request: Request) -> tuple:
+    """Providers this visitor may not be answered by (E-179): Gemini's free quota is not for
+    people in the EEA, Switzerland or the UK. A country we cannot tell is treated as one."""
+    if not config.COUNTRY_HEADER:
+        return ()
+    code = country_of(request)
+    return ("gemini",) if not code or code in config.NO_FREE_GEMINI else ()
 
 
 def load_samples(path: Path = None) -> list:
@@ -197,9 +211,10 @@ def shape(out: dict) -> dict:
     field with textContent). Notes written by code are kept apart from the sentence."""
     df, chart, sql = out.get("df"), out.get("chart"), out.get("sql")
     csv = df.to_csv(index=False) if df is not None and len(df) > 1 else None
+    notes = [str(n) for n in out.get("notes") or []]
     kind, sentence = out.get("kind", "error"), out.get("sentence") or out.get("text") or ""
-    return {"kind": kind, "sentence": sentence, "spoken": speech_chunks(sentence, kind),
-            "notes": [str(n) for n in out.get("notes") or []], "text": out.get("text") or "",
+    return {"kind": kind, "sentence": sentence, "spoken": speech_chunks(sentence, kind, notes),
+            "notes": notes, "text": out.get("text") or "",
             "resolved": out.get("resolved"), "sql": sql if sql and sql != "NO_SQL" else None,
             "chart": json.loads(chart["figure"]) if chart else None, "csv": csv,
             "seconds": out.get("seconds")}
@@ -219,6 +234,9 @@ def lan_address() -> str:
 
 def ready_message(mode: str) -> str:
     port = config.WEB_PORT
+    online = os.environ.get("RENDER_EXTERNAL_URL")
+    if online:
+        return f"\nEmolé ({mode} mode, version {config.VERSION}) is ready at {online}\n"
     lines = [f"\nEmolé ({mode} mode) is ready."]
     if config.WEB_HOST in ("0.0.0.0", "::"):
         lines.append(f"  On this computer:            http://127.0.0.1:{port}")
@@ -228,6 +246,18 @@ def ready_message(mode: str) -> str:
     else:
         lines.append(f"  Open http://{config.WEB_HOST}:{port}")
     return "\n".join(lines) + "\n"
+
+
+def get_ready() -> None:
+    """Do the slow first-time work before the first visitor asks: load the model clients and
+    draw one chart that nobody sees. No model is called. Never stops the website."""
+    try:
+        import pandas as pd
+        llm.prepare_hosted()
+        few = pd.DataFrame({"country": ["A", "B", "C"], "year": [2023] * 3, "population": [3.0, 2.0, 1.0]})
+        visualizer.build_chart("Which countries have the most people?", few, save_files=False)
+    except Exception as e:
+        print(f"[ready] first-time work skipped ({type(e).__name__}: {e})")
 
 
 def site_facts() -> dict:
@@ -304,6 +334,8 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
             llm.warm_up()
         if warm_up:
             voice.warm_up(mode)
+        if warm_up and mode == "public":
+            threading.Thread(target=get_ready, daemon=True).start()
         if announce:
             print(ready_message(mode))
         yield
@@ -356,7 +388,11 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
     app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie="emole_session",
                        max_age=config.SESSION_HOURS * 3600, same_site="strict",
                        https_only=config.COOKIE_SECURE)
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static", assets.PackedStatic(directory=STATIC), name="static")
+    version = assets.site_version()
+
+    def html(name: str) -> HTMLResponse:
+        return HTMLResponse(assets.page(name, version), headers={"Cache-Control": "no-cache"})
 
     def user_of(request: Request) -> str:
         return request.session.get("user") or "local"
@@ -384,6 +420,9 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
         # Her introduction: the page plays the recorded clip instead of a browser voice (E-158).
         payload["intro"] = payload["kind"] == "chat" and bool(responder.WHO.search(question)
                                                                or responder.GREETING.search(question))
+        # A fixed reply that was recorded plays as one clip, with no pause inside it (E-183).
+        said = voice.recording(payload["spoken"]) if payload["kind"] == "chat" and not used else None
+        payload["recording"] = f"/static/audio/{said.name}" if said and said.exists() else None
         if payload["kind"] in CACHE_KINDS:
             memory.put(key, {"payload": payload, "used_model": used})
         return payload, used
@@ -404,34 +443,46 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
     # ------------------------------------------------------------------ pages
     @app.get("/")
     def home():
-        return FileResponse(STATIC / "landing.html")      # the same page in every mode
+        return html("landing.html")      # the same page in every mode
 
     @app.get("/credits")
     def credits_page():
-        return FileResponse(STATIC / "credits.html")
+        return html("credits.html")
 
     @app.get("/app")
     def chat_page(request: Request):
         if login_needed and not request.session.get("user"):
             return RedirectResponse("/login")
-        return FileResponse(STATIC / "index.html")
+        return html("index.html")
 
     @app.get("/login")
     def login_page(request: Request):
         if not login_needed or request.session.get("user"):
             return RedirectResponse("/app")
-        return FileResponse(STATIC / "login.html")
+        return html("login.html")
 
     @app.get("/vendor/plotly.min.js")
-    def plotly_js():
-        """The chart library, served from the installed plotly package (same version as the
-        figures the server builds), so it never comes from another website."""
-        return FileResponse(PLOTLY_JS, media_type="text/javascript",
-                            headers={"Cache-Control": "public, max-age=86400"})
+    def plotly_js(request: Request):
+        """The chart library (same version as the figures the server builds), served by this
+        site, so it never comes from another website."""
+        cache = assets.A_YEAR if "v" in request.query_params else "public, max-age=86400"
+        return assets.send(assets.chart_library(), "plotly.min.js", request.scope, cache)
 
-    @app.get("/healthz")
+    @app.api_route("/healthz", methods=["GET", "HEAD"])      # HEAD: what many uptime monitors send
     def health():
-        return {"ok": True, "mode": mode}
+        return {"ok": True, "mode": mode, "version": config.VERSION}
+
+    @app.get("/api/address")
+    def seen_address(request: Request):
+        """Public mode: what this site sees of YOU, the person asking, and nobody else. Nothing
+        is stored. scripts/check_live.py uses it to prove that a visitor cannot pretend to be
+        someone else and get more questions (Q-22)."""
+        if mode != "public":
+            raise HTTPException(404, "Not found")
+        return {"address": client_ip(request), "read_from": config.CLIENT_IP_HEADER
+                if request.headers.get(config.CLIENT_IP_HEADER or "-") else "the connection",
+                "country": country_of(request), "country_read_from": config.COUNTRY_HEADER or None,
+                "gemini": "gemini" not in left_out_for(request)}
 
     # ------------------------------------------------------------------ sign-in
     @app.get("/api/session")
@@ -492,7 +543,8 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
     # ------------------------------------------------------------------ voice (Step 4 group 3)
     def voice_info() -> dict:
         """What the page needs to speak and listen. Cheap: no model is loaded here."""
-        clip = "/static/audio/emole_intro.wav" if config.INTRO_CLIP.exists() else None
+        clip = next((f"/static/audio/{c.name}" for c in (config.INTRO_CLIP, config.INTRO_CLIP_WAV)
+                     if c.exists()), None)
         info = voice.status(mode) | {"name_spelling": config.BROWSER_NAME_SPELLING, "intro_clip": clip,
                                      "intro_text": config.INTRO_TEXT}
         # "Load her voice" (E-165): offered where the server does not speak, once the browser
@@ -570,7 +622,7 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
         """Local mode only: the owner compares browser voices and spellings of her name (E-159)."""
         if mode != "local":
             raise HTTPException(404, "Not found")
-        return FileResponse(STATIC / "voice-test.html")
+        return html("voice-test.html")
 
     # ------------------------------------------------------------------ data about the data
     @app.get("/api/samples")
@@ -596,7 +648,8 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
         if refusal:
             return JSONResponse(refusal | {"links": links(), "usage": limiter.status(visitor, ip)},
                                 status_code=429)
-        payload, used_model = answer(question, body.history)
+        with llm.without(*left_out_for(request)):
+            payload, used_model = answer(question, body.history)
         if not used_model:
             limiter.release(slot)                             # code-only, busy or failed: free
         return {"answer": payload, "usage": limiter.status(visitor, ip), "links": links()}
@@ -675,4 +728,5 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
 # nothing on disk. To run under uvicorn directly: uvicorn web.app:create_app --factory
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(create_app(), host=config.WEB_HOST, port=config.WEB_PORT, log_level="warning")
+    uvicorn.run(create_app(), host=config.WEB_HOST, port=config.WEB_PORT, log_level="warning",
+                server_header=False)

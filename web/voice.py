@@ -12,6 +12,7 @@ CPU with no internet. Ported from the earlier build (E-155), with three changes:
 - the vocabulary hint for Whisper is built from the countries, regions and measures Emolé
   knows, so it writes "Burkina Faso" and "CO2 per person", not "Burkina fast".
 """
+import hashlib
 import importlib.util
 import io
 import re
@@ -169,6 +170,17 @@ def synthesize(text: str, voice: str = None, name: str = None, speed: float = No
     buf = io.BytesIO()
     sf.write(buf, np.asarray(samples, dtype="float32"), rate, format="WAV", subtype="PCM_16")
     return buf.getvalue()
+
+
+def recording(chunks: list):
+    """The recorded clip of a fixed reply, or None. The file's name is a fingerprint of the
+    exact words, the voice and the sounds of her name, so a clip is only ever used for the
+    very words it says: change any of them and she speaks the reply live again, until
+    scripts/make_intro_audio.py records it anew."""
+    if not chunks:
+        return None
+    words = "|".join([config.TTS_VOICE, config.NAME_PHONEMES, str(config.TTS_SPEED), *chunks])
+    return config.AUDIO_DIR / f"said_{hashlib.sha256(words.encode('utf-8')).hexdigest()[:12]}.mp3"
 
 
 def warm_up(mode: str) -> None:

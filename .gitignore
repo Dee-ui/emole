@@ -33,6 +33,9 @@ models/
 voice/
 web/static/vendor/
 
+# --- Small copies of the site's files, made while the Docker image is built (Step 5) ---
+web/packed/
+
 # --- The owner's working notes (from the Step 4 close-out): kept on his computer only ---
 # The project state, the post log and the step guides are his own logs, not part of the
 # project. They stay out of Git from here on (earlier commits still hold older copies).

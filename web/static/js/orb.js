@@ -87,7 +87,11 @@
     // circle looked plain; these waves behave like water instead: a sharp front with softer
     // crests trailing behind it, a front that wobbles a little as it travels, and a
     // brightness that shimmers unevenly round its edge.
-    float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+    // Whole-number arithmetic, which every graphics card works out exactly. The usual
+    // fract(sin(...)) trick is rounded differently on some cards, and the waves then showed
+    // small hard-edged breaks (the owner's screenshot, 29 Dec 2026; E-181).
+    float mix289(float x) { return mod((x * 34.0 + 1.0) * x, 289.0); }
+    float hash(vec2 q) { q = mod(q, 289.0); return mix289(mix289(q.x) + q.y) / 289.0; }
     float noise(vec2 q) {                     // smooth value noise, 0 to 1
       vec2 i = floor(q), f = fract(q);
       vec2 w = f * f * (3.0 - 2.0 * f);
@@ -100,6 +104,10 @@
       if (d < 0.0) return exp(-pow(d * k * 3.2, 2.0));                 // the soft leading edge
       float crests = pow(0.5 + 0.5 * cos(d * k * 6.2831853), 2.0);     // ripples behind it
       return (0.72 * crests + 0.28) * exp(-d * decay);                 // on a gentle swell
+    }
+    // One soft swell: a gentle leading edge and a longer tail, with nothing behind it.
+    float swell(float d, float width) {
+      return d < 0.0 ? exp(-pow(d / width, 2.0)) : exp(-pow(d / (width * 1.9), 2.0));
     }
     float wavy(vec2 q) { return 0.65 * noise(q) + 0.35 * noise(q * 2.3 + 11.0); }   // two scales
 
@@ -170,28 +178,31 @@
       // listening: sage waves drawn in, their fronts bending with the microphone level
       // (a steady glow with reduced motion)
       float bend = 0.09 * (wavy(dir * 1.7 + vec2(uTime * 0.27, 0.0)) - 0.5) * (0.6 + 1.2 * uLevel);
-      float train = pow(0.5 + 0.5 * sin((rr + bend - uTime * 0.5) * 17.0), 2.5);
+      float train = pow(0.5 + 0.5 * sin((rr + bend - uTime * 0.42) * 12.0), 3.0);
       float sheen = 0.15 + 1.25 * pow(wavy(dir * 2.8 + vec2(-uTime * 0.35, 5.0)), 1.6);
       float wave = mix(train * sheen, 0.55, uReduced);
-      float rip = out1 * uRipple * wave * exp(-o * 3.0) * (0.25 + 1.2 * uLevel);
+      float border = 1.0 - smoothstep(0.43, 0.5, length(p));      // gone before the box's edge
+      float rip = border * out1 * uRipple * wave * exp(-o * 3.0) * (0.25 + 1.2 * uLevel);
       // thinking: a gold arc racing round the rim (a whole faint ring with reduced motion)
       float ang = atan(s.y, s.x);
       float arcA = mod(ang - uArcPos, 6.2831853);
       float arcShape = mix(smoothstep(0.9, 0.0, arcA), 0.45, uReduced);
       float arc = arcShape * exp(-pow((rr - 1.035) * pxR / 2.6, 2.0)) * uThink;
-      // speaking: gold waves spreading out with her voice, three at a time, each a front
-      // with a soft wake, bending and shimmering as it goes (a steady glow with reduced motion)
+      // speaking: gold waves spreading out with her voice, two at a time and far apart (about
+      // half the globe's radius), each ONE soft swell that bends and shimmers as it goes. The
+      // first version had three waves with small crests behind each, which looked like a
+      // stack of rings (the owner, 29 Dec 2026; E-181). A steady glow with reduced motion.
       float waves = 0.0;
-      for (int i = 0; i < 3; i++) {
-        float age = fract(uTime / 2.6 + float(i) / 3.0);
+      for (int i = 0; i < 2; i++) {
+        float age = fract(uTime / 4.4 + float(i) / 2.0);
         float wobble = (wavy(dir * 1.6 + vec2(uTime * 0.3, float(i) * 7.3)) - 0.5) * (0.04 + 0.12 * age);
-        float front = 1.03 + age * 0.62 + wobble * (0.7 + uLevel);
+        float front = 1.02 + age * 1.05 + wobble * (0.7 + uLevel);
         float glint = 0.15 + 1.3 * pow(wavy(dir * 3.0 + vec2(-uTime * 0.45, float(i) * 3.1)), 1.5);
         float life = pow(1.0 - age, 1.4) * smoothstep(0.0, 0.08, age);
-        waves += wake(front - rr, 9.0, 7.0) * glint * life;
+        waves += swell(front - rr, 0.05 + 0.05 * age) * glint * life;
       }
       float steady = exp(-pow((rr - 1.10) * pxR / 3.0, 2.0)) * 0.6;
-      float rings = mix(waves * out1, steady, uReduced) * uSpeak * (0.55 + 0.8 * uLevel);
+      float rings = mix(waves * out1 * border, steady, uReduced) * uSpeak * (0.55 + 0.8 * uLevel);
       float touch = tapRing * near;
 
       rgb += SAGE * rip * 0.85 + GOLD * arc * 1.5 + GOLD * rings * 0.9 + AFRICA * touch * 1.1;

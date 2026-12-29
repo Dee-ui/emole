@@ -78,14 +78,15 @@ settings) and restart. No code changes. For example, a group of friendly testers
   to sleep after 15 quiet minutes, resets them. The providers' own limits are the real
   backstop, and the "demo is full today" message also appears when a provider says no
   (tested). If the site ever runs more than one worker, the counters need a shared store:
-  a Step 5 decision.
-- **The visitor's address behind a proxy.** Anyone can send an `X-Forwarded-For` header, so
-  none is trusted unless it is named in `EMOLE_CLIENT_IP_HEADER`. Public reports say
-  Render's proxy adds the address it saw to the END of `X-Forwarded-For` without removing
-  what the visitor sent, so `EMOLE_CLIENT_IP_HEADER=x-forwarded-for` with
-  `EMOLE_PROXY_HOPS=1` takes the last address. Step 5 checks this on the live service
-  before relying on it. Until then the setting is empty and the connection's own address
-  is used, which on a laptop is right.
+  the free plan runs exactly one.
+- **The visitor's address behind a proxy.** Anyone can send an `X-Forwarded-For` header, so no
+  header is trusted unless it is named in `EMOLE_CLIENT_IP_HEADER`. On Render that is
+  `cf-connecting-ip`, written by Cloudflare, which stands in front of Render and replaces
+  whatever the visitor sent (Step 5; `docs/DEPLOYMENT.md`, section 4). `scripts/check_live.py`
+  proves it on the live site. One IPv6 block (/64) counts as one connection.
+- **Visitors from the EEA, Switzerland and the UK are answered by Groq only** (Step 5, E-179),
+  because Google's terms keep the free Gemini quota for apps whose users are elsewhere. Groq's
+  share is about 35 questions a day, so they may meet "the demo is full" sooner.
 - **Do not run the evaluation or the security suite on a day the public demo is live.**
   One full evaluation run uses about 340,000 tokens from the same quota. (The suite's 5
   web cases use the stand-in model and cost nothing.)
@@ -98,6 +99,9 @@ settings) and restart. No code changes. For example, a group of friendly testers
   watch: the visitor's browser downloads the 92 MB model from Hugging Face, not from this
   site, but the code that runs it (about 24 MB, mostly one WebAssembly file) is served by
   this site, once per visitor who presses the button (then from their browser's cache).
-  Step 5 checks Render's free bandwidth against that before launch.
+- **Render's free traffic is 5 GB a month** (its documentation, read 29 December 2026), and
+  without a payment card the site is switched off for the rest of the month when it is used
+  up. Step 5 packs every file: a first visit is about 1.06 MB, so 5 GB is about 4,700 first
+  visits, and the voice code is about 4 MB instead of 24. Numbers: `docs/DEPLOYMENT.md`.
 - **Re-check the quotas before launch** with `python scripts/check_providers.py` and in
   AI Studio: free limits change, as Groq's did on 24 December 2026.
