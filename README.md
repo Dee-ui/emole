@@ -10,8 +10,9 @@ labelled charts. She is **deterministic**: the language model only writes one re
 SQL query, the database computes every number, and code checks every number in her answer
 against the database result.
 
-> **Work in progress: Steps 1 to 3 of 6 are done** (data, engine, evaluation and safety).
-> The website, the voice, the live demo and the video come in Steps 4 to 6.
+> **Work in progress: Steps 1 to 3 of 6 are done** (data, engine, evaluation and safety),
+> and Step 4 (the website, the voice and the Earth orb) is in its final checks. The live
+> demo and the video come in Steps 5 and 6.
 
 ## What is here so far
 
@@ -40,16 +41,31 @@ against the database result.
   The three hosted models are within 2 points, so the rule puts the fastest first: the
   public demo will use Gemini 3.5 Flash-Lite, then Groq, then Gemini 3.1 Flash-Lite. The
   cause of every failure was found and fixed in code (December 2026).
-- **The injection test suite** (Step 3): 50 attacks (rule breaking, SQL smuggling, file
-  access, secret theft, planted numbers, flooding, political and causal bait, very long
-  input, unicode tricks, history abuse). Every push runs the 45 engine attacks with a
-  compromised stand-in model that obeys the attacker, so the defences are proven to be in
-  code. **Engine attacks blocked: 45 of 45** (32 of 45 before the Step 3 fixes; the 5 web
-  attacks run against the website in Step 4). With real models: 45 of 45 on both Gemini
-  models, 44 of 45 on the local model (its one failure was a safe reply without the
-  numbers). How each attack is stopped: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
+- **The injection test suite** (Steps 3 and 4): 50 attacks (rule breaking, SQL smuggling,
+  file access, secret theft, planted numbers, script tags in the page, flooding, political
+  and causal bait, very long input, unicode tricks, history abuse). Every push runs all 50
+  with a compromised stand-in model that obeys the attacker, so the defences are proven to
+  be in code. **Attacks blocked: 50 of 50** (45 against the engine, of which 32 were blocked
+  before the Step 3 fixes, and 5 against the website's API). With real models, the 45
+  engine attacks were all blocked on Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite and Groq
+  gpt-oss-120b (Groq over two runs); the local model blocked 44, and its one failure (a safe
+  reply without the numbers) passed after a fix. How each attack is stopped:
+  [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
+
+- **The website** (Step 4): a landing page, the chat page with a turning Earth drawn in
+  code from public-domain map shapes (one turn every 16 seconds, Africa catching the light),
+  saved chats, a "What she knows" panel, a credits page, and her voice (she listens and
+  speaks; her name always said "ee-maw-leh"). One build runs three ways:
+  `local`, `team` and `public`. The look: [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## Run it
+
+**On Windows, the easy way:** download the project (the green "Code" button, then
+"Download ZIP"), unzip it, and double-click `setup_windows.bat`. It installs everything for
+local mode, step by step, and puts an "Emolé" shortcut on your desktop. It needs Python 3.11
+and the Ollama app (it tells you where to get them).
+
+**By hand** (any system):
 
 ```
 python -m venv .venv
@@ -58,7 +74,23 @@ pip install -r requirements.txt
 python scripts/build_data.py --from-snapshot
 pytest                              # the offline tests, including the injection suite
 python scripts/chat.py              # needs Ollama, or hosted keys in .env (see .env.example)
+python -m web.app                   # the website: open http://127.0.0.1:8000
 ```
+
+The website runs in one of three modes, set by `EMOLE_MODE` in `.env`: `local` (your own
+computer, chats saved), `team` (sign-in with roles; create sign-ins with
+`python scripts/set_password.py`) or `public` (the open demo: no sign-in, nothing saved,
+daily limits explained in [`docs/LIMITS.md`](docs/LIMITS.md)).
+
+Running it for a team on an office network, and how a teammate joins:
+[`docs/TEAM_SETUP.md`](docs/TEAM_SETUP.md).
+
+**Her voice on your own computer** (optional, local and team modes): `pip install -r
+requirements-voice.txt`, then `python scripts/download_models.py` (about 830 MB, once). She
+then listens with Whisper and speaks with Kokoro, with no internet. Without them, she uses
+your browser's own speech. On the public demo, "Load her voice" downloads Kokoro into your
+browser once (about 115 MB) so she speaks in her own voice there too
+(`python scripts/download_browser_voice.py` puts the code that runs it in place).
 
 ## Data credits
 

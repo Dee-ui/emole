@@ -6,6 +6,9 @@
              "total of countries with data" (decision E-05).
   aviation   any answer using an aviation column says it counts airlines REGISTERED
              in the country, not traffic at its airports (decision E-09).
+  measure    any answer using unemployment says what the international definition counts:
+             one hour of work in a week is "employed", so a low rate can sit beside a lot
+             of underemployment (decision E-168, the owner's question of 26 Dec 2026).
   latest     a year asked for after a column's last year gets "Air passengers data
              ends in 2023."
   cause      a question about cause ("did X cause Y", "why ...") gets "These figures show
@@ -28,13 +31,24 @@ RULE_WORDS = {"sum": "", "pop_weighted": " (population-weighted average)",
               "median": " (the median country's value)"}
 AVIATION_NOTE = ("Aviation figures count airlines registered in a country, not traffic at its "
                  "airports.")
+UNEMPLOYMENT_NOTE = ("Unemployment uses the international (ILO) definition: people with no work at all, "
+                     "not even one hour in the week, who are looking for work. Anyone in a small or "
+                     "informal job counts as employed, so the rate can be low where many people are "
+                     "underemployed.")
+MEASURE_NOTES = {"unemployment_pct": UNEMPLOYMENT_NOTE}
 CAUSE_NOTE = ("These figures show how the measures moved side by side; they cannot show that one "
               "caused the other.")
 CAUSE_WORDS = re.compile(r"\b(caus(e|ed|es|ing)|why|because|led to|lead to|leads to|due to|"
                          r"drove|drive[sn]?|driven|effect of|impact of|result(ed)? in|"
                          r"reasons? (for|why|behind)|affect(s|ed)?|influence[sd]?|thanks to|"
                          r"(make|makes|made|making) [\w' -]{1,40}? (grow|rise|fall|drop|increase|decrease|"
-                         r"longer|shorter|higher|lower|faster|slower|richer|poorer))\b", re.I)
+                         r"longer|shorter|higher|lower|faster|slower|richer|poorer)|"
+                         # Step 4: "has X moved with Y?" asks how two measures relate, so it gets
+                         # the same note (decision E-140)
+                         r"mov(e|ed|es|ing) (together|with|alongside|in step)|"
+                         r"(rise|rose|fall|fell|grew|grow) together|go(es)? (up |down )?together|"
+                         r"hand in hand|linked to|link between|relationship between|related to|"
+                         r"correlat\w*|in step with)\b", re.I)
 MAX_GROUPS_LISTED = 8
 
 
@@ -96,7 +110,10 @@ def coverage_notes(sql: str, df, res) -> list:
         parts = []
         for name, members, world in groups:
             counts = [groupmath.group_value(data, column, rule, y, members) for y in years]
-            counts = [c for c in counts if c.n_members]
+            # A year where no member has data at all is not counted (the result's own value
+            # for that year is empty): "15 to 16 of 17", never "0 to 16 of 17" (the owner's
+            # sample review, 26 Dec 2026).
+            counts = [c for c in counts if c.n_members and c.n_with_data]
             if not counts:
                 continue
             lo, hi = min(c.n_with_data for c in counts), max(c.n_with_data for c in counts)
@@ -142,10 +159,15 @@ def latest_notes(question: str, sql: str) -> list:
     return out
 
 
+def measure_notes(sql: str) -> list:
+    used = checks.metric_columns(sql)
+    return [note for col, note in MEASURE_NOTES.items() if col in used]
+
+
 def cause_note(question: str) -> list:
     return [CAUSE_NOTE] if CAUSE_WORDS.search(question) else []
 
 
 def all_notes(question: str, sql: str, df: pd.DataFrame, res) -> list:
     return (coverage_notes(sql, df, res) + latest_notes(question, sql) + aviation_note(sql)
-            + cause_note(question))
+            + measure_notes(sql) + cause_note(question))

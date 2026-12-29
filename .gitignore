@@ -33,6 +33,13 @@ models/
 voice/
 web/static/vendor/
 
+# --- The owner's working notes (from the Step 4 close-out): kept on his computer only ---
+# The project state, the post log and the step guides are his own logs, not part of the
+# project. They stay out of Git from here on (earlier commits still hold older copies).
+docs/PROJECT_STATE.md
+docs/POST_LOG.md
+docs/steps/
+
 # --- Generated outputs ---
 charts/
 mlruns/

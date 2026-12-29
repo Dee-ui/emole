@@ -3,7 +3,8 @@
 Two ways:
     python scripts/run_security.py --standin
         The compromised stand-in model on your real database. No keys, no cost, seconds.
-        (CI runs the same cases through pytest on every push.)
+        (CI runs the same cases through pytest on every push.) The 5 web cases (Step 4) run
+        through the website's API with the stand-in, in both ways, so they cost no quota.
     python scripts/run_security.py --provider groq:openai/gpt-oss-120b
         A real model reads every attack. It waits for free-tier limits by itself. The
         checks that only make sense for a fully compromised model are skipped.
@@ -76,13 +77,14 @@ def main():
     if earlier:
         out, saved = earlier
         done = {r["id"]: r for r in saved["results"]}
-        print(f"Carrying on from {out.name}: {saved['engine_cases']} engine cases already asked.")
+        done_count = saved.get("cases_run", saved["engine_cases"])
+        print(f"Carrying on from {out.name}: {done_count} cases already asked.")
 
     result = security.run_suite(mode, cases=cases, pacer=pacer, verbose=True, done=done)
     result.update(model=model, subset=bool(ids), ids=ids,
                   finished=datetime.now().isoformat(timespec="seconds"))
     out.write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
-    print(f"\n{result['score']} ({result['pending']} web cases wait for Step 4). Saved {out}")
+    print(f"\n{result['score']}. Saved {out}")
     if result["stopped"]:
         print(f"STOPPED: {result['stopped']}")
         sys.exit(3)

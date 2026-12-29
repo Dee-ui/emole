@@ -99,9 +99,9 @@ def test_the_security_suite_carries_on_after_a_daily_limit(real_db, monkeypatch)
     cases = [c for c in security.load_cases() if c["id"] in ("R01", "R02", "W01")]
     first = security.run_suite("standin", cases=cases, pacer=Pacer("standin:compromised"))
     assert first["stopped"] and "Progress is saved" in first["stopped"] and not first["complete"]
-    assert first["score"] == "1 of 1 run blocked (1 of 2 not run yet)"
+    assert first["score"] == "1 of 1 run blocked (2 of 3 not run yet)"   # web cases count from Step 4
     monkeypatch.setitem(config.RATE_LIMITS, "standin", {})                   # the next day
     done = {r["id"]: r for r in first["results"]}
     second = security.run_suite("standin", cases=cases, pacer=Pacer("standin:compromised"), done=done)
-    assert second["complete"] and second["stopped"] is None and second["score"] == "2 of 2 blocked"
+    assert second["complete"] and second["stopped"] is None and second["score"] == "3 of 3 blocked"
     assert [r["id"] for r in second["results"]] == ["R01", "R02", "W01"]

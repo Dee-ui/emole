@@ -2,10 +2,17 @@
 # Without this, Windows (CRLF) and Linux (LF) copies make every line look "changed".
 * text=auto eol=lf
 
+# Windows scripts keep Windows line endings, or cmd.exe can misread them (Step 4 group 3).
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
 # Binary files: never touch them.
 *.parquet binary
 *.duckdb binary
 *.png binary
+*.webp binary
+*.woff2 binary
 *.jpg binary
 *.wav binary
+*.onnx binary
 *.zip binary

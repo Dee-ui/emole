@@ -20,7 +20,7 @@ code, so it is applied exactly as written, the same way to every model:
   machine or network, so it is measured as the local baseline but never ranked here.
 
 Changing a number here after results are known would be tuning the rule to the results.
-Any change is a new decision with its reason, recorded in PROJECT_STATE.md.
+Any change is a new decision with its reason, recorded in the project's decision log.
 """
 MIN_OVERALL = 0.75
 MIN_GROUP = 0.75

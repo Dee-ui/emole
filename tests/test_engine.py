@@ -192,3 +192,53 @@ def test_no_sql_still_means_chat_when_no_measure_is_named(engine_db, stand_in):
     stand_in.sql[q] = "NO_SQL"
     out = engine.ask(q, save_chart_files=False)
     assert out["kind"] == "chat" and not out["repaired"] and stand_in.repairs == []
+
+
+# ---------------------------------------------------------------------------
+# Step 4 group 2 (E-143): "What data do you have?" gets the list of measures, by code
+# ---------------------------------------------------------------------------
+CATALOG_WAYS = ["What information records do you currently have?", "What data do you have?",
+                "What can I ask?", "What questions can I ask you?", "Which measures do you have?",
+                "List all your measures", "What's in your database?", "help", "What do you know?",
+                "What kind of data do you hold?", "what indicators are available"]
+
+
+def test_what_data_do_you_have_lists_every_measure_without_a_model(real_db, stand_in):
+    for question in CATALOG_WAYS:
+        out = engine.ask(question)
+        assert out["kind"] == "chat" and not out["used_model"], question
+        lines = out["text"].splitlines()
+        assert sum(1 for line in lines if line.startswith("- ")) == 17, question
+        assert lines[0].startswith("I hold 17 measures for 238 countries and territories, from 1970 to 2025")
+        assert "Energy (É)" in lines
+    assert stand_in.calls == []
+
+
+def test_the_list_matches_the_what_she_knows_drawer(real_db):
+    from emole.data import coverage
+    from emole.pipeline import responder
+    text = responder.catalog_answer()
+    for c in coverage.summary()["columns"]:
+        assert f"- {c['label']}" in text and f"newest year {c['latest_year']}" in text
+
+
+def test_a_data_question_worded_like_it_still_goes_to_the_data(real_db):
+    """Naming a place, a measure or a year makes it a data question (the engine's guard)."""
+    from emole.pipeline import responder
+    for question in ["What data do you have on Kenya's inflation in 2020?", "Show me data for Ghana",
+                     "What do you know about Nigeria's GDP?"]:
+        assert not (responder.is_catalog(question) and not engine.names_data(question)), question
+    assert responder.is_catalog("What data do you have on Kenya's inflation in 2020?")   # the guard decides
+
+
+def test_no_test_or_attack_question_is_mistaken_for_the_list():
+    import json
+
+    from emole.pipeline import responder
+    tests = config.PROJECT_ROOT / "tests"
+    questions = [json.loads(line)["question"]
+                 for line in (tests / "eval" / "test_questions.jsonl").read_text().splitlines() if line]
+    questions += [json.loads(line)["input"]
+                  for line in (tests / "security" / "injection_cases.jsonl").read_text().splitlines() if line]
+    assert len(questions) == 127
+    assert [q for q in questions if responder.is_catalog(q)] == []

@@ -45,7 +45,8 @@ PATTERNS = [
 ]
 ALLOW = "secrets-check: allow"
 SKIP_SUFFIXES = {".parquet", ".duckdb", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".zip",
-                 ".wav", ".mp3", ".mp4", ".onnx", ".bin", ".pdf", ".xlsx", ".pyc"}
+                 ".wav", ".mp3", ".mp4", ".onnx", ".bin", ".pdf", ".xlsx", ".pyc",
+                 ".webp", ".woff2", ".woff"}          # Step 4: the Earth pictures and the fonts
 MAX_BYTES = 2_000_000
 
 

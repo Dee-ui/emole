@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emolé | Voice test</title>
+  <link rel="icon" href="/static/img/earth/earth_mark_96.png" type="image/png">
+  <link rel="stylesheet" href="/static/css/fonts.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/voice-test.css">
+</head>
+<body class="voice-test">
+  <main>
+    <h1>Her voice, and her name</h1>
+    <p class="lead">For the owner, in local mode only. Listen to each candidate, pick the best, and put your choices in <code>.env</code> (the lines to copy appear under each section). Her name should sound like <b>ee-maw-leh</b>.</p>
+
+    <section aria-labelledby="kTitle">
+      <h2 id="kTitle">1. Her own voice on this computer (Kokoro)</h2>
+      <p class="note" id="kNote">Checking whether Kokoro is installed...</p>
+      <div id="kBox" class="hidden">
+        <label for="kVoice">Voice</label>
+        <select id="kVoice"></select>
+        <p class="small">Ways of saying her name (sounds, not spelling). The stress mark ˈ goes before the strong part.</p>
+        <ul class="candidates" id="kList"></ul>
+        <label for="kOwn">Try your own</label>
+        <div class="row"><input id="kOwn" maxlength="40" value="ˈiːmɔːlɛ"><button type="button" id="kOwnPlay">Play</button></div>
+        <p class="keep">To keep: <code id="kKeep"></code></p>
+      </div>
+    </section>
+
+    <section aria-labelledby="bTitle">
+      <h2 id="bTitle">2. The browser's voices (the public demo)</h2>
+      <p class="note">Each browser and computer has its own voices; try this page in Chrome and in Edge.</p>
+      <label for="bVoice">Voice</label>
+      <select id="bVoice"></select>
+      <p class="small">Spellings of her name for these voices:</p>
+      <ul class="candidates" id="bList"></ul>
+      <label for="bOwn">Try your own</label>
+      <div class="row"><input id="bOwn" maxlength="30" value="imaulleh"><button type="button" id="bOwnPlay">Play</button></div>
+      <p><button type="button" id="bUse">Use this voice in this browser</button> <span id="bUsed" class="small"></span></p>
+      <p class="keep">To keep: <code id="bKeep"></code></p>
+    </section>
+    <p class="small"><a href="/app">Back to the chat</a></p>
+  </main>
+  <script src="/static/js/voice-test.js"></script>
+</body>
+</html>

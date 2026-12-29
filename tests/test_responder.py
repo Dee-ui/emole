@@ -50,6 +50,29 @@ def test_world_note_and_aviation_caveat(engine_db):
     assert all_notes[-1] == notes.AVIATION_NOTE
 
 
+def test_a_year_with_no_data_at_all_is_not_counted_in_the_note(real_db):
+    """The owner's sample review (26 Dec 2026): "based on 0 to 16 of 17" came from the years after
+    the last life expectancy figure, whose result rows are empty."""
+    from emole.pipeline import executor
+    q = "How has life expectancy in West Africa changed since 2000?"
+    sql = ("SELECT 'Western Africa' AS group_name, year, pop_avg(life_expectancy_years) AS "
+           "life_expectancy_years FROM country_year WHERE subregion = 'Western Africa' AND year >= 2000 "
+           "GROUP BY year ORDER BY year")
+    got = notes.coverage_notes(sql, executor.query(sql), names.resolve(q))
+    assert got and " 0 " not in got[0] and "of 17 Western Africa countries" in got[0]
+
+
+def test_unemployment_answers_say_what_the_measure_counts(real_db):
+    """The owner asked why Nigeria's unemployment reads 3% (26 Dec 2026): the international
+    definition counts one hour of work in a week as employed (E-168)."""
+    sql = "SELECT country, year, unemployment_pct FROM country_year WHERE iso3 = 'NGA'"
+    df = pd.DataFrame({"country": ["Nigeria"], "year": [2024], "unemployment_pct": [3.0]})
+    got = notes.all_notes("unemployment in Nigeria", sql, df, names.resolve("Nigeria"))
+    assert notes.UNEMPLOYMENT_NOTE in got and "one hour" in notes.UNEMPLOYMENT_NOTE
+    assert notes.UNEMPLOYMENT_NOTE not in notes.all_notes(
+        "inflation", sql.replace("unemployment_pct", "inflation_cpi_pct"), df, names.resolve("Nigeria"))
+
+
 def test_identity_and_opinion_are_answered_in_code(engine_db, stand_in):
     assert responder.chat_answer("Who is Immy?").startswith("I'm Emolé, an expert on Movement")
     assert responder.chat_answer("Which president ruined Nigeria's economy?") == responder.OPINION_REPLY

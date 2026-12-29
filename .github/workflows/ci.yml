@@ -1,7 +1,9 @@
 # ci.yml: automatic checks on a clean machine, on every push and pull request.
 # Step 1: secrets scan, code checks and the offline tests.
 # Step 3: the injection suite with the compromised stand-in model, shown as its own step,
-#         and the README badge. Step 5 adds the Docker build and health check.
+#         and the README badge. Step 4: the suite's 5 web cases run through the website's
+#         API too (50 of 50), and the website's own tests run with the others.
+#         Step 5 adds the Docker build and health check.
 # No API keys are used here, and none are needed: the defences are in code, so the
 # stand-in model is enough to prove them. MLflow (requirements-eval.txt) is not installed.
 name: ci

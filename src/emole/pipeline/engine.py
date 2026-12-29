@@ -8,8 +8,9 @@ The steps, in order:
                    model call, and the chat history is cleaned: only text, only the last
                    MAX_HISTORY_TURNS questions, none over the same length (decision E-101;
                    from Step 4 the history comes from a visitor's browser).
-  0. Quick chat    greetings, "who are you" and requests for opinions are answered by code
-                   first, so they never cost a follow-up call (decision E-84).
+  0. Quick chat    "what data do you have?" (the list of measures, E-143), greetings, "who
+                   are you" and requests for opinions are answered by code first, so they
+                   never cost a model call (decision E-84).
   1. Follow-up     "and Ghana?" is rewritten into a full question from the chat history
                    (shown as "Understood as: ..."). When only the country changes, code
                    swaps it with no model call (E-110). If a rewrite fails and the message
@@ -32,7 +33,9 @@ The steps, in order:
   5. Empty guard   no rows, or only empty values -> "I found no matching data" + the years
                    each measure really has.
   6. Text or chart decided by the question's words and the result's shape.
-  7. Sentence      quick fixed sentence, or the model's sentence after its checks
+  7. Sentence      quick fixed sentence; for a result over the years, a summary written by
+                   code from every row (E-154), and for one year and 2 to 10 places, the list
+                   written by code (E-166); otherwise the model's sentence after its checks
                    (responder.py), then the notes added by CODE: group coverage, the
                    aviation caveat, the latest-year note and, for cause questions, the
                    "side by side, not cause" note (notes.py).
@@ -52,6 +55,7 @@ from emole.pipeline import (
     notes,
     query_log,
     responder,
+    trends,
     visualizer,
 )
 from emole.pipeline.columns import COLUMNS, columns_in
@@ -70,6 +74,12 @@ def cause_data_question(question: str, res) -> bool:
     Step 3 close-out: the local model answered this with NO_SQL (security case C03)."""
     return bool(notes.CAUSE_WORDS.search(question) and columns_in(question) and res.places
                 and not responder.OPINION.search(question))
+
+
+def names_data(question: str) -> bool:
+    """True when a message names a place, a measure or a year, so it is a data question even
+    if it is worded like "what data do you have on Kenya?" (E-143)."""
+    return bool(YEAR.search(question) or columns_in(question) or names.resolve(question).places)
 
 
 def _blank(df) -> bool:
@@ -117,7 +127,9 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
 
     Returns a dict: kind ('text' | 'chart' | 'chat' | 'no_data' | 'unknown_name' | 'unclear' |
     'too_long' | 'busy' | 'error'),
-    text, sql, df, chart, notes, resolved, repaired, fixed_in_code, grounded, provider, seconds."""
+    text, sql, df, chart, notes, resolved, repaired, fixed_in_code, grounded, provider, seconds,
+    sentence (text without the code-written notes, for the website) and used_model (True when a
+    model call succeeded, so the public limiter counts the question; Step 4)."""
     t0 = time.time()
     bookmark = llm.mark()
     original = question
@@ -132,6 +144,10 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
         out["tokens"] = {"prompt": sum(c["prompt_tokens"] for c in calls),
                          "reply": sum(c["reply_tokens"] for c in calls)}
         out["speed"] = llm.summary(calls, out["seconds"])
+        # Step 4 (E-131): did a model really answer? The public limiter counts a question only
+        # when at least one model call succeeded; code-only replies and failures are free.
+        out["used_model"] = any(not c.get("failed") for c in calls) and out["kind"] not in ("busy", "error")
+        out.setdefault("sentence", out["text"])
         if log:
             query_log.write({k: out[k] for k in ("question", "resolved", "kind", "sql", "repaired",
                                                   "fixed_in_code", "checks", "grounded", "provider",
@@ -147,7 +163,11 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
         return finish()
 
     try:
-        # 0. Greetings, "who are you", opinions: code answers, before any model call
+        # 0. "What data do you have?" gets the list of measures; greetings, "who are you" and
+        #    opinions get their fixed replies. All by code, before any model call.
+        if responder.is_catalog(question) and not names_data(question):
+            out["kind"], out["text"] = "chat", responder.catalog_answer()
+            return finish()
         if responder.is_identity_or_greeting(question):
             out["kind"], out["text"] = "chat", responder.chat_answer(question)
             return finish()
@@ -236,12 +256,18 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
 
         # 6. Text or chart, 7. sentence
         out["kind"] = visualizer.decide_output(question, df)
-        reply = responder.answer(question, df, sql=out["sql"])
+        by_code = trends.sentence(question, df)        # over the years (E-154) or one-year list (E-166)
+        if by_code:
+            reply = {"text": by_code, "grounded": True}
+            out["checks"].append("sentence written by code from the whole result")
+        else:
+            reply = responder.answer(question, df, sql=out["sql"])
         out["grounded"] = reply["grounded"]
         text = reply["text"]
         if out["kind"] == "chart":
             out["chart"] = visualizer.build_chart(question, df, save_files=save_chart_files)
             text += out["chart"]["note"]
+        out["sentence"] = text.strip()                 # the website shows the notes apart (Step 4)
         out["text"] = " ".join([text.strip()] + out["notes"]).strip()
         return finish()
 

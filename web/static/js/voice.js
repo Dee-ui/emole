@@ -1,0 +1,468 @@
+// voice.js: Emolé speaking and listening in the browser (Step 4, decisions E-155 to E-160,
+// E-165 and E-169).
+//
+// How she speaks, chosen by the server's /api/voice answer (what is installed), never guessed:
+//   "kokoro"   local and team modes with the voice models: the server makes each sentence
+//              with Kokoro (a WAV clip) and listens with Whisper (a short recording)
+//   "browser"  the public demo, and any copy without the models: the browser's own voices
+//              and speech recognition (Chrome, Edge, Safari)
+//   her own voice in the browser (E-165): on the public demo, "Load her voice" downloads
+//              Kokoro into the visitor's browser once (kokoro-worker.js) and she speaks with it
+// Her introduction is a recorded clip when it exists, so her name always sounds right (E-158).
+// Any other "Emolé" said by a browser voice uses the approved respelling (E-159).
+//
+// How sound is played (E-169, the Step 4 close-out): one audio element, unlocked by the
+// visitor's first click, plays every clip straight to the speakers. Until then her clips
+// were routed through the browser's sound graph to measure their level, and Edge played
+// them silently that way (the owner, 26 Dec 2026). The level for the Earth now comes from
+// each clip's own samples, read before it plays, and follows the clip's playing time.
+// Browser voices give no sound to measure, so a gentle level is made from their word events.
+// Text is never written as HTML here.
+(function () {
+  "use strict";
+
+  // Female English voices, best first (Edge's natural voices, then Chrome's and Apple's).
+  const PREFERRED = [
+    "Microsoft Ava Online (Natural)", "Microsoft Jenny Online (Natural)", "Microsoft Aria Online (Natural)",
+    "Microsoft Emma Online (Natural)", "Microsoft Sonia Online (Natural)", "Microsoft Libby Online (Natural)",
+    "Google UK English Female", "Google US English", "Samantha", "Serena", "Karen", "Moira", "Tessa",
+    "Microsoft Zira", "Microsoft Hazel", "Microsoft Susan",
+  ];
+  const NAME = /Emol[eé]/g;
+  const HAS_NAME = /Emol[eé]/;
+  const RECORD_LIMIT_MS = 30000;
+  const LEVELS_PER_SECOND = 50;
+
+  // ------------------------------------------------------------------ sound helpers
+  // A clip's loudness, 50 times a second, scaled 0 to 1: what the Earth's rings follow.
+  function envelope(samples, rate) {
+    const step = Math.max(1, Math.floor(rate / LEVELS_PER_SECOND));
+    const out = new Float32Array(Math.ceil(samples.length / step));
+    let top = 1e-6;
+    for (let i = 0; i < out.length; i++) {
+      let sum = 0, n = 0;
+      for (let j = i * step; j < Math.min(samples.length, (i + 1) * step); j++) { sum += samples[j] * samples[j]; n++; }
+      out[i] = n ? Math.sqrt(sum / n) : 0;
+      if (out[i] > top) top = out[i];
+    }
+    for (let i = 0; i < out.length; i++) out[i] = Math.pow(out[i] / top, 0.8);
+    return out;
+  }
+
+  // The samples inside a WAV file (16-bit or 32-bit float, first channel), or null.
+  function readWav(buffer) {
+    try {
+      const view = new DataView(buffer);
+      if (view.getUint32(0, false) !== 0x52494646 || view.getUint32(8, false) !== 0x57415645) return null;
+      let pos = 12, format = 1, channels = 1, rate = 24000, bits = 16;
+      while (pos + 8 <= view.byteLength) {
+        const id = view.getUint32(pos, false), size = view.getUint32(pos + 4, true);
+        if (id === 0x666d7420) {                                   // "fmt "
+          format = view.getUint16(pos + 8, true);
+          channels = view.getUint16(pos + 10, true);
+          rate = view.getUint32(pos + 12, true);
+          bits = view.getUint16(pos + 22, true);
+        } else if (id === 0x64617461) {                            // "data"
+          const end = Math.min(view.byteLength, pos + 8 + size);
+          const width = bits / 8, frame = width * channels;
+          const count = Math.floor((end - pos - 8) / frame);
+          const samples = new Float32Array(count);
+          for (let i = 0; i < count; i++) {
+            const at = pos + 8 + i * frame;
+            samples[i] = format === 3 ? view.getFloat32(at, true) : view.getInt16(at, true) / 32768;
+          }
+          return { samples, rate };
+        }
+        pos += 8 + size + (size % 2);
+      }
+    } catch (e) { /* not a WAV we can read: the level stays steady */ }
+    return null;
+  }
+
+  // Samples from her voice in the browser, as a WAV file the audio element can play.
+  function toWav(samples, rate) {
+    const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
+    const text = (at, s) => { for (let i = 0; i < s.length; i++) view.setUint8(at + i, s.charCodeAt(i)); };
+    text(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); text(8, "WAVE");
+    text(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true); text(36, "data"); view.setUint32(40, samples.length * 2, true);
+    for (let i = 0; i < samples.length; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(44 + i * 2, s < 0 ? s * 32768 : s * 32767, true);
+    }
+    return new Blob([view.buffer], { type: "audio/wav" });
+  }
+
+  function Voice(info, hooks) {
+    this.info = info || { tts: "browser", stt: "browser" };
+    this.hooks = hooks || {};
+    this.token = 0;                                // a new token cancels whatever was speaking
+    this.player = null;                            // the one audio element (E-169)
+    this.unlocked = false;
+    this.finish = null;                            // ends the clip that is playing now
+    this.ctx = null;                               // Web Audio: the microphone level only
+    this.listening = null;
+    this.Recognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    this.own = { state: "off", worker: null, jobs: new Map(), next: 1, use: true };
+    this.introLevels = null;
+  }
+
+  // Call from a click or key press. Browsers let a page play sound only after the visitor
+  // acts; playing a moment of silence on the one audio element there unlocks it for every
+  // clip after, even one that arrives seconds later (Edge is strict about this).
+  Voice.prototype.unlock = function () {
+    const player = this.audioElement();
+    if (!this.unlocked) {
+      const silence = URL.createObjectURL(toWav(new Float32Array(240), 24000));
+      player.src = silence;
+      const done = () => URL.revokeObjectURL(silence);
+      player.play().then(() => { this.unlocked = true; done(); }).catch(done);
+    }
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+  };
+  Voice.prototype.audioElement = function () {
+    if (!this.player) { this.player = new Audio(); this.player.preload = "auto"; }
+    return this.player;
+  };
+
+  Voice.prototype.canSpeak = function () {
+    return this.info.tts === "kokoro" || "speechSynthesis" in window || !!this.info.browser_kokoro;
+  };
+  Voice.prototype.canListen = function () {
+    if (!navigator.mediaDevices && !this.Recognition) return false;
+    if (this.info.stt === "whisper") return !!(window.MediaRecorder && navigator.mediaDevices);
+    return !!this.Recognition;                     // Firefox has none: the microphone is hidden
+  };
+  Voice.prototype.sendsAudioAway = function () {
+    // Browser recognition in Chrome sends the recording to Google to turn it into text.
+    return this.info.stt !== "whisper";
+  };
+
+  // ---------------------------------------------------------------- her own voice in the browser
+  Voice.prototype.canLoadOwnVoice = function () {
+    return !!this.info.browser_kokoro && this.info.tts !== "kokoro" && !!window.Worker && !!window.WebAssembly;
+  };
+  Voice.prototype.ownVoiceReady = function () { return this.own.state === "ready" && this.own.use; };
+  // Downloads Kokoro into this browser (about 115 MB the first time, then from the cache).
+  // onProgress(share from 0 to 1). Resolves when she can speak; rejects with a plain message.
+  Voice.prototype.loadOwnVoice = function (onProgress) {
+    const cfg = this.info.browser_kokoro;
+    if (!cfg) return Promise.reject(new Error("Her own voice is not offered here."));
+    if (this.own.loading) return this.own.loading;
+    this.own.state = "loading";
+    this.own.loading = new Promise((resolve, reject) => {
+      let worker;
+      try {
+        worker = new Worker("/static/js/kokoro-worker.js", { type: "module" });
+      } catch (e) {
+        this.own.state = "failed";
+        reject(new Error("This browser cannot run her voice."));
+        return;
+      }
+      this.own.worker = worker;
+      const fail = (message) => {
+        this.own.state = "failed";
+        this.own.loading = null;
+        worker.terminate();
+        this.own.worker = null;
+        for (const job of this.own.jobs.values()) job.resolve(null);
+        this.own.jobs.clear();
+        reject(new Error(message));
+      };
+      worker.onmessage = (event) => {
+        const msg = event.data || {};
+        if (msg.type === "progress" && onProgress && msg.total) onProgress(Math.min(1, msg.loaded / msg.total));
+        else if (msg.type === "ready") { this.own.state = "ready"; resolve(); }
+        else if (msg.type === "audio" && this.own.jobs.has(msg.id)) {
+          this.own.jobs.get(msg.id).resolve({ samples: msg.samples, rate: msg.rate });
+          this.own.jobs.delete(msg.id);
+        } else if (msg.type === "error") {
+          if (msg.id && this.own.jobs.has(msg.id)) { this.own.jobs.get(msg.id).resolve(null); this.own.jobs.delete(msg.id); }
+          else if (this.own.state === "loading") fail("Her voice could not be loaded. " + (msg.message || ""));
+        }
+      };
+      worker.onerror = () => fail("Her voice could not be loaded in this browser.");
+      worker.postMessage({ type: "load", model: cfg.model, revision: cfg.revision, dtype: cfg.dtype, voice: cfg.voice });
+    });
+    return this.own.loading;
+  };
+  // Whether this browser already holds the model (so loading it again downloads nothing).
+  Voice.prototype.ownVoiceCached = async function () {
+    const cfg = this.info.browser_kokoro;
+    if (!cfg || !window.caches) return false;
+    try {
+      const cache = await caches.open("transformers-cache");
+      const url = `https://huggingface.co/${cfg.model}/resolve/${cfg.revision}/onnx/model_quantized.onnx`;
+      return !!(await cache.match(url));
+    } catch (e) {
+      return false;
+    }
+  };
+  Voice.prototype.useOwnVoice = function (on) { this.own.use = !!on; };
+
+  // ---------------------------------------------------------------- the microphone level
+  Voice.prototype.audioContext = function () {
+    if (!this.ctx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      this.ctx = new Ctx();
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    return this.ctx;
+  };
+  Voice.prototype.state = function (name, level) {
+    if (this.hooks.onState) this.hooks.onState(name, level || null);
+  };
+
+  // ---------------------------------------------------------------- speaking
+  Voice.prototype.stop = function () {
+    this.token += 1;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (this.player) this.player.pause();
+    if (this.finish) { const f = this.finish; this.finish = null; f(); }
+    this.state("idle");
+  };
+
+  // chunks: the spoken sentences from the server; options.intro: this answer is her introduction.
+  Voice.prototype.speak = async function (chunks, options = {}) {
+    this.stop();
+    const token = this.token;
+    let rest = (chunks || []).slice();
+    if (!rest.length) return;
+    if (options.intro && this.info.intro_clip) {
+      // The recorded introduction, then whatever follows the sentence that holds her name.
+      await this.playClip({ url: this.info.intro_clip, levels: await this.introEnvelope() }, token);
+      if (token !== this.token) return;
+      const at = rest.findIndex((c) => HAS_NAME.test(c));
+      rest = at >= 0 ? rest.slice(at + 1) : rest;
+    }
+    const make = this.info.tts === "kokoro" ? (t) => this.serverClip(t)
+      : this.ownVoiceReady() ? (t) => this.ownClip(t) : null;
+    if (make && rest.length) {
+      // Each sentence is made while the one before it plays.
+      this.state("preparing");
+      let next = make(rest[0]);
+      for (let i = 0; i < rest.length; i++) {
+        const clip = await next;
+        if (token !== this.token) { if (clip) URL.revokeObjectURL(clip.url); return; }
+        next = i + 1 < rest.length ? make(rest[i + 1]) : null;
+        if (clip) {
+          await this.playClip(clip, token);
+          URL.revokeObjectURL(clip.url);
+        } else {
+          await this.speakBrowser(rest[i], token);       // her voice failed: the browser's instead
+        }
+        if (token !== this.token) return;
+      }
+    } else {
+      for (const chunk of rest) {
+        if (token !== this.token) return;
+        await this.speakBrowser(chunk, token);
+      }
+    }
+    if (token === this.token) this.state("idle");
+  };
+
+  Voice.prototype.serverClip = async function (text) {
+    try {
+      const res = await fetch("/api/voice/speak", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+      });
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      const wav = readWav(await blob.arrayBuffer());
+      return { url: URL.createObjectURL(blob), levels: wav ? envelope(wav.samples, wav.rate) : null };
+    } catch (e) {
+      return null;
+    }
+  };
+
+  Voice.prototype.ownClip = function (text) {
+    const worker = this.own.worker;
+    if (!worker) return Promise.resolve(null);
+    const id = this.own.next++;
+    return new Promise((resolve) => {
+      this.own.jobs.set(id, { resolve });
+      worker.postMessage({ type: "speak", id, text, voice: this.info.browser_kokoro.voice,
+                           name: this.info.browser_kokoro.name });
+    }).then((audio) => audio && audio.samples.length
+      ? { url: URL.createObjectURL(toWav(audio.samples, audio.rate)), levels: envelope(audio.samples, audio.rate) }
+      : null);
+  };
+
+  Voice.prototype.introEnvelope = async function () {
+    if (this.introLevels) return this.introLevels;
+    try {
+      const res = await fetch(this.info.intro_clip);
+      const wav = readWav(await res.arrayBuffer());
+      this.introLevels = wav ? envelope(wav.samples, wav.rate) : null;
+    } catch (e) {
+      this.introLevels = null;
+    }
+    return this.introLevels;
+  };
+
+  // Plays one clip on the one audio element; the Earth follows its levels as it plays.
+  Voice.prototype.playClip = function (clip, token) {
+    return new Promise((resolve) => {
+      const player = this.audioElement();
+      let settled = false;
+      const end = () => { if (!settled) { settled = true; if (this.finish === end) this.finish = null; resolve(); } };
+      this.finish = end;
+      const levels = clip.levels;
+      const level = levels
+        ? () => (player.paused ? 0 : levels[Math.min(levels.length - 1, Math.floor(player.currentTime * LEVELS_PER_SECOND))] || 0)
+        : () => 0.4;
+      player.onplaying = () => { if (token === this.token) this.state("speaking", level); };
+      player.onended = end;
+      player.onerror = end;
+      player.src = clip.url;
+      player.play().catch((e) => {
+        // The browser refused to play sound (no click yet, or a strict setting): say so once.
+        if (e && e.name === "NotAllowedError" && token === this.token) this.state("blocked");
+        end();
+      });
+    });
+  };
+
+  Voice.prototype.pickVoice = function () {
+    const voices = window.speechSynthesis.getVoices();
+    let chosen = null;
+    try { chosen = window.localStorage.getItem("emole.browserVoice"); } catch (e) { chosen = null; }
+    if (chosen) {
+      const v = voices.find((x) => x.name === chosen);
+      if (v) return v;
+    }
+    for (const name of PREFERRED) {
+      const v = voices.find((x) => x.name === name || x.name.startsWith(name));
+      if (v) return v;
+    }
+    return voices.find((x) => /^en[-_]/i.test(x.lang) && /female|woman/i.test(x.name)) ||
+      voices.find((x) => /^en[-_]GB/i.test(x.lang)) || voices.find((x) => /^en/i.test(x.lang)) || null;
+  };
+
+  Voice.prototype.speakBrowser = function (text, token) {
+    return new Promise((resolve) => {
+      if (!("speechSynthesis" in window)) return resolve();
+      const said = text.replace(NAME, this.info.name_spelling || "imaulleh");
+      const u = new SpeechSynthesisUtterance(said);
+      const v = this.pickVoice();
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-GB";
+      // A made-up level: a lift on every word, easing down, with a soft timer when a voice
+      // sends no word events (some do not), so the orb still breathes with her speech.
+      let level = 0, lastWord = 0, timer = null, settled = false;
+      const levelFn = () => level;
+      const ease = () => {
+        level *= 0.86;
+        if (performance.now() - lastWord > 350) level = Math.max(level, 0.25 + 0.2 * Math.random());
+      };
+      const end = () => {
+        if (settled) return;
+        settled = true;
+        clearInterval(timer);
+        if (this.finish === end) this.finish = null;
+        resolve();
+      };
+      this.finish = end;
+      u.onboundary = () => { lastWord = performance.now(); level = 0.65 + 0.3 * Math.random(); };
+      u.onstart = () => {
+        if (token !== this.token) return;
+        timer = setInterval(ease, 60);
+        this.state("speaking", levelFn);
+      };
+      u.onend = u.onerror = end;
+      window.speechSynthesis.speak(u);
+    });
+  };
+
+  // ---------------------------------------------------------------- listening
+  // handlers: onText(text, final), onDone(text), onError(message)
+  Voice.prototype.listen = async function (handlers) {
+    this.stop();
+    if (this.listening) return this.stopListening();
+    if (this.info.stt === "whisper") return this.listenWhisper(handlers);
+    return this.listenBrowser(handlers);
+  };
+
+  Voice.prototype.micLevel = async function () {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = this.audioContext();
+      if (!ctx || !window.levelFromAnalyser) return { stream, level: () => 0.3 };
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(analyser);     // measured only, never played (no echo)
+      return { stream, level: window.levelFromAnalyser(analyser) };
+    } catch (e) {
+      return { stream: null, level: () => 0.3 };
+    }
+  };
+
+  Voice.prototype.listenBrowser = async function (handlers) {
+    if (!this.Recognition) { handlers.onError("Speaking a question is not available in this browser."); return; }
+    const rec = new this.Recognition();
+    rec.lang = "en-GB";
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    const mic = await this.micLevel();                 // the orb follows the real microphone level
+    let text = "";
+    this.listening = { stop: () => rec.stop(), stream: mic.stream };
+    this.state("listening", mic.level);
+    rec.onresult = (e) => {
+      text = Array.from(e.results).map((r) => r[0].transcript).join(" ").trim();
+      handlers.onText(text, e.results[e.results.length - 1].isFinal);
+    };
+    rec.onerror = (e) => {
+      const why = e.error === "not-allowed" ? "The browser was not allowed to use the microphone."
+        : e.error === "no-speech" ? "I did not hear anything. Try again a little closer to the microphone."
+          : "Listening stopped. Please try again.";
+      handlers.onError(why);
+    };
+    rec.onend = () => { this.endListening(); handlers.onDone(text); };
+    rec.start();
+  };
+
+  Voice.prototype.listenWhisper = async function (handlers) {
+    const mic = await this.micLevel();
+    if (!mic.stream) { handlers.onError("The browser was not allowed to use the microphone."); return; }
+    const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm"].find(
+      (t) => window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(t)) || "";
+    const recorder = new window.MediaRecorder(mic.stream, type ? { mimeType: type } : undefined);
+    const parts = [];
+    const limit = setTimeout(() => recorder.state === "recording" && recorder.stop(), RECORD_LIMIT_MS);
+    this.listening = { stop: () => recorder.state === "recording" && recorder.stop(), stream: mic.stream };
+    this.state("listening", mic.level);
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
+    recorder.onstop = async () => {
+      clearTimeout(limit);
+      this.endListening();
+      const blob = new Blob(parts, { type: (recorder.mimeType || "audio/webm").split(";")[0] });
+      handlers.onText("Turning your words into text...", false);
+      try {
+        const res = await fetch("/api/voice/transcribe", {
+          method: "POST", headers: { "Content-Type": blob.type }, body: blob,
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.detail || "I could not hear that clearly. Please try again.");
+        handlers.onDone(body.text || "");
+      } catch (e) {
+        handlers.onError(e.message);
+      }
+    };
+    recorder.start();
+  };
+
+  Voice.prototype.stopListening = function () {
+    if (this.listening) this.listening.stop();
+  };
+  Voice.prototype.endListening = function () {
+    if (this.listening && this.listening.stream) this.listening.stream.getTracks().forEach((t) => t.stop());
+    this.listening = null;
+    this.state("idle");
+  };
+
+  window.EmoleVoice = Voice;
+  window.EmoleVoice.envelope = envelope;           // for the voice test page and the checks
+  window.EmoleVoice.readWav = readWav;
+})();

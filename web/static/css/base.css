@@ -1,0 +1,79 @@
+/* base.css: what every page shares (Step 4 group 2). The palette, type and motion rules are
+   in docs/DESIGN.md, with the contrast of every text colour on its background.
+   Page styles: landing.css (landing and credits), app.css (chat), login.css (sign-in). */
+:root {
+  --deep-forest: #0F2A1E; --forest: #1B4332; --leaf: #2D6A4F; --sage: #A9C7B2;
+  --hero-text: #C9DDCE; --light: #EAF3EC; --gold: #E3B448; --light-gold: #F3D67E;
+  --mint: #EAF3EA; --ground: #F6F8F2; --ink: #14261C; --moss: #4A5E52; --deep-gold: #8A6510;
+  --card-border: #DCE8DD; --side-border: #D3E3D5; --user-bubble: #DDEBDF; --note-box: #F3F7EF;
+  --band-tile: #163A2A; --grid: #E4EEE5; --composer-border: #C9DCCB;
+  --serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  --shadow-card: 0 1px 2px rgba(15, 42, 30, .05), 0 6px 18px rgba(15, 42, 30, .05);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--sans); font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--ground);
+  -webkit-font-smoothing: antialiased; }
+a { color: var(--forest); }
+a:hover { color: var(--deep-forest); }
+button, input, textarea, select { font: inherit; color: inherit; }
+img { max-width: 100%; }
+.hidden { display: none !important; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.skip-link { position: absolute; left: 12px; top: -48px; z-index: 50; background: var(--gold); color: var(--deep-forest);
+  padding: 8px 14px; border-radius: 10px; font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 12px; }
+
+/* ---- buttons ---- */
+.btn-gold { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--gold);
+  color: var(--deep-forest); text-decoration: none; font-weight: 600; border: 0; border-radius: 14px;
+  padding: 12px 22px; cursor: pointer; }
+.btn-gold:hover { background: #EBC260; color: var(--deep-forest); }
+.btn-line { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--light);
+  text-decoration: none; font-weight: 500; background: transparent; border: 1px solid rgba(169, 199, 178, .45);
+  border-radius: 14px; padding: 11px 21px; cursor: pointer; }
+.btn-line:hover { background: rgba(234, 243, 236, .08); color: var(--light); }
+
+/* ---- the Earth (orb.js): the still picture under the live canvas, and the sun flare ---- */
+.orb-wrap { position: relative; display: grid; place-items: center; }
+.orb-wrap > .orb-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+  transition: opacity .6s ease; touch-action: manipulation; }
+.orb-wrap > .orb-canvas.orb-live { opacity: 1; }
+.orb-still, .orb-sun { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.orb-still { transition: opacity .6s ease; }
+.orb-still.orb-still-hidden { opacity: 0; }
+/* The flare's box is the still picture's box (the globe is 80% of it): a gold-white glow on
+   the top-left edge and two faint rays, as on the design boards. */
+.orb-sun::before { content: ""; position: absolute; left: 15%; top: 14%; width: 28%; height: 28%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 250, 228, .9) 0%, rgba(243, 214, 126, .5) 15%,
+    rgba(227, 180, 72, .15) 40%, rgba(227, 180, 72, 0) 70%); }
+.orb-sun::after { content: ""; position: absolute; left: 7.6%; top: 27.6%; width: 42.8%; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 240, 190, 0), rgba(255, 240, 190, .75), rgba(255, 240, 190, 0));
+  transform: rotate(-24deg); }
+.orb-sun > i { position: absolute; left: 28.8%; top: 12.4%; width: 2px; height: 31%; border-radius: 2px;
+  background: linear-gradient(180deg, rgba(255, 240, 190, 0), rgba(255, 240, 190, .6), rgba(255, 240, 190, 0));
+  transform: rotate(14deg); }
+
+/* ---- soft light and star dust behind the dark panels (28 to 40 seconds a loop) ---- */
+.stars { position: absolute; inset: 0; opacity: .5; pointer-events: none;
+  background-image: radial-gradient(rgba(234, 243, 236, .55) 1px, transparent 1.5px),
+    radial-gradient(rgba(243, 214, 126, .4) 1px, transparent 1.5px);
+  background-size: 100px 100px, 160px 160px; background-position: 12px 24px, 64px 80px; }
+.glow { position: absolute; border-radius: 50%; pointer-events: none; animation: drift 34s ease-in-out infinite; }
+.glow.gold { background: radial-gradient(circle, rgba(227, 180, 72, .20) 0%, rgba(227, 180, 72, 0) 68%); }
+.glow.sage { background: radial-gradient(circle, rgba(143, 176, 154, .22) 0%, rgba(143, 176, 154, 0) 66%);
+  animation-duration: 41s; animation-direction: reverse; }
+@keyframes drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(34px, -22px); } }
+
+/* ---- a short message at the bottom of the screen ---- */
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; background: var(--deep-forest);
+  color: var(--light); padding: 10px 16px; border-radius: 12px; max-width: 90%; box-shadow: 0 8px 24px rgba(5, 18, 12, .3); }
+
+/* ---- reduced motion: the light stands still and nothing slides (the Earth rests on Africa in orb.js) ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

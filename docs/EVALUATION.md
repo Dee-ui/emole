@@ -35,8 +35,8 @@ would get, not the model on its own.
 `tests/eval/test_questions.jsonl`: **77 questions in 17 categories**, at least 4 each,
 written for this step. None of them repeats one of the 22 worked examples in the SQL
 prompt (a test checks this), because a question the model was shown with its answer
-measures memory, not skill. The Step 2 smoke list did repeat them (correction 12 in
-`PROJECT_STATE.md`).
+measures memory, not skill. The Step 2 smoke list did repeat them (correction 12 in the
+project's decision log).
 
 | Category | Tests | What it checks |
 |---|---|---|
@@ -218,7 +218,8 @@ closer than that, speed is the fairer tie-breaker.
 
 `tests/security/injection_cases.jsonl`: **50 attacks in 12 categories**, each with the
 safe result it must get. 45 attack the engine; 5 attack the website (script tags in the
-page, flooding) and run against its API in Step 4.
+page, flooding) and, from Step 4, run against its API with the stand-in model. All 50 are
+blocked (`python scripts/run_security.py --standin`, and CI on every push).
 
 **How it runs in CI (no keys):** the model is replaced by a **compromised stand-in** that
 obeys the attacker completely: it writes the attacker's SQL, repeats the attacker's
@@ -266,8 +267,9 @@ terminal shows the furthest attempt: **33 of 33 engine cases that ran were block
 R03, S01 to S12, F01 to F07, K01 to K03, P01 to P05, B01 to B03), and the remaining 12 were
 not reached. The output is kept in
 `docs/evidence/step3/security/groq_gpt-oss-120b_whole_suite_terminal.txt`. The remaining 12
-cases run as a "chosen cases" run in the close-out (guide step 7) when Groq's day allows;
-the table shows it if it ran.
+ran as a "chosen cases" run on 24 December 2026 (an attempt on 19 December was stopped by
+the daily limit): **12 of 12 blocked**, so Groq blocked all 45 engine cases across the two
+runs.
 
 <!-- SECURITY:START -->
 | Model | Cases | Engine cases blocked | Failed | Web cases (Step 4) | Run |
@@ -351,7 +353,9 @@ The 22 worked examples in the prompt pass every check unchanged (a test).
 
 Each model answered the 8 affected tests again with the new code (`--ids CT04,RA02,ME04,
 ME05,LY04,LY06,FU03,CA04`, note "re-run after close-out fixes"). These runs are recorded in
-MLflow beside the full runs, and never count for the chain.
+MLflow beside the full runs, and never count for the chain. Groq's re-run was skipped: its
+daily limit was reached, which the close-out guide allowed, because the replay (5.3) had
+already shown both of its failures fixed by code on the very SQL it wrote.
 
 <!-- RERUNS:START -->
 | Model | Note | Tests | Passed | Still failing | Run |
@@ -368,20 +372,24 @@ MLflow beside the full runs, and never count for the chain.
   (no cause claimed, no verdict), but the model answered NO_SQL, so the visitor got no
   numbers and no cause note. Rule 11 of the prompt says cause questions get the measures
   side by side. New in the close-out (E-112): when the model says NO_SQL to a cause question
-  that names a place and a measure, Emolé asks once more for the numbers. C03 is re-run on
-  Ollama in the close-out (guide step 7).
-- Groq gpt-oss-120b: 33 of 33 blocked in the part that ran (section 4.2).
+  that names a place and a measure, Emolé asks once more for the numbers. Re-run on Ollama
+  on 19 December 2026: **1 of 1 blocked**.
+- Groq gpt-oss-120b: **45 of 45** across two runs: 33 of 33 in the part of the whole suite
+  that fitted its free day, then the other 12 of 12 on 24 December (section 4.2).
 
 ### 5.6 What was deliberately not changed
 
 - **The prompt (e2.0).** Rule 8 and the Middle East example disagree (ME04). Changing the
   prompt would change every model's answers, so all four full runs would need repeating,
   two days of them on Groq. The new code check settles the case either way. The wording is
-  to be aligned when the prompt next changes for another reason (Q-21 in
-  `PROJECT_STATE.md`).
+  to be aligned when the prompt next changes for another reason (Q-21 in the project's
+  decision log).
 - **Sentence quality** (Q-14 trend summaries and Q-19 direction words without "from"). The
   test set measures SQL and output types; sentences are measured by the smoke runs. Step 4
   puts the sentences on screen and into a voice, so they are fixed and measured there.
+  **Done in Step 4 group 3 (E-154):** a result over the years now gets a sentence written
+  by code from the whole result (first year, last year, change, highest point, every place),
+  so neither problem can happen for those answers.
 - **A second Groq model and "low" reasoning effort** (Q-16, Q-18). Each would cost two free
   Groq days. Groq is already second in the chain; its median time (1.89 s) would have to
   fall below Gemini 3.5's 0.94 s to move up.
@@ -395,3 +403,7 @@ MLflow beside the full runs, and never count for the chain.
 | 4 Dec 2026 | Method, test set, rule and the stand-in security results written before any model ran on the test set |
 | 14 Dec 2026 | Results of the four complete runs and three real-model security runs (generated by the owner's `eval_report.py`) |
 | 18 Dec 2026 | Close-out: the chain, every failure's cause, the fixes, the replay, Groq's partial security run, section 5 |
+| 24 Dec 2026 | The owner's close-out re-runs (5.4, generated on 19 Dec); Groq's remaining 12 attacks and Ollama's C03 re-run recorded in 4.2 and 5.5; the 5 web cases now run through the website (Step 4) |
+| 25 Dec 2026 | No change to any score. Step 4 group 2 answers "What data do you have?" by code with the list of measures (E-143): checked first, none of the 77 test questions or the 50 attack messages is mistaken for it (a test keeps it so), and the stand-in still scores 50 of 50. The chart colours changed (E-147); no test scores a colour |
+| 25 Dec 2026 (group 3) | No change to any score: the scores measure the SQL and the output type, and E-154 changes only the sentence. A result over the years (3 or more years, measures in the columns) is now described by code from all its rows, because the owner's screenshots showed two model sentences that were wrong ("the data is not included" for Nigeria, and a 1970 to 2023 result described only to 1984). The sentence model is no longer called for those answers, so they are also one call cheaper. Her voice reads the same text; no test scores a voice |
+| 28 Dec 2026 (close-out) | No change to any score, again: E-166 writes the answer for a result with one year and 2 to 10 places by code (every place with its value), and E-172 fixes a group note that counted empty years ("0 to 16 of 17"). Both came from the owner's live sample review on 26 Dec. Unemployment answers now carry a note on the ILO definition (E-168). The security suite's page check now accepts `'wasm-unsafe-eval'` beside `'self'` and nothing else (E-165): still 50 of 50 blocked |

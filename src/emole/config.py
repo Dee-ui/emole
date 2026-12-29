@@ -184,11 +184,13 @@ REASONING_EFFORT = _read_efforts(os.environ.get("EMOLE_REASONING_EFFORT", ""))
 # "provider:model", or by provider when every model we use there has the same limits.
 #   Groq: owner's console 29 Nov 2026, and scripts/check_providers.py on 4 Dec 2026
 #         (gpt-oss-120b, gpt-oss-20b and qwen/qwen3.8-27b all 30 RPM, 1,000 RPD, 8,000 TPM;
-#         200,000 tokens a day).
+#         200,000 tokens a day). scripts/check_providers.py on 24 Dec 2026: the same three
+#         now show 100 requests a day (8,000 tokens a minute unchanged); the tokens-a-day
+#         figure is not sent back, so 200,000 is kept until the console says otherwise.
 #   Gemini Flash-Lite: owner's AI Studio 29 Nov 2026 (Gemini does not send its limits back).
 # Re-check before a long run. A number here only slows a run down; it never lifts a real limit.
 RATE_LIMITS = {
-    "groq": {"rpm": 30, "rpd": 1000, "tpm": 8000, "tpd": 200000},
+    "groq": {"rpm": 30, "rpd": 100, "tpm": 8000, "tpd": 200000},
     "gemini": {"rpm": 15, "rpd": 500, "tpm": 250000},
     "ollama": {},                                  # your own laptop: no limits
 }
@@ -246,3 +248,109 @@ MLFLOW_EXPERIMENT = "emole-text-to-sql"
 CHART_DIR = PROJECT_ROOT / "charts"          # git-ignored
 LABEL_UNIT_MODE = "per_value"                # chart labels: 950, 54.3k, 1.2M ...
 LABEL_DECIMALS = 1
+
+
+# ---------------------------------------------------------------------------
+# WEBSITE (Step 4). Every setting can be changed in .env without touching code.
+# ---------------------------------------------------------------------------
+def _env_int(name: str, default: int) -> int:
+    value = os.environ.get(name, "").strip()
+    return int(value) if value else default
+
+
+def _env_str(name: str, default: str) -> str:
+    """A text setting; an empty line in .env (as .env.example has) means the default."""
+    return os.environ.get(name, "").strip() or default
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.environ.get(name, "").strip().lower()
+    return default if not value else value in ("1", "true", "yes", "on")
+
+
+WEB_HOST = _env_str("EMOLE_WEB_HOST", "127.0.0.1")   # 127.0.0.1 = only this computer can open it
+WEB_PORT = _env_int("PORT", 8000)                           # Render sets PORT; locally 8000
+SECRETS_DIR = PROJECT_ROOT / "secrets"                      # git-ignored
+APP_DB_PATH = DATA_DIR / "app.sqlite"                       # saved chats, local and team modes (git-ignored)
+USERS_FILE = SECRETS_DIR / "users.json"                     # logins with HASHED passwords (set_password.py)
+SESSION_KEY_FILE = SECRETS_DIR / "session.key"              # used only when SESSION_SECRET is not set
+SESSION_HOURS = 12                                          # how long a sign-in or a visitor id lasts
+COOKIE_SECURE = _env_bool("EMOLE_COOKIE_SECURE", False)     # True when the site is served over https
+LOCAL_LOGIN = _env_bool("EMOLE_LOCAL_LOGIN", False)         # local mode: ask for a sign-in too
+MAX_LOGIN_FAILURES = 5                                      # wrong passwords before a short lock-out
+LOCKOUT_SECONDS = 60
+MAX_REQUEST_BYTES = 64 * 1024                               # a question is a few hundred bytes
+WEB_WARM_UP = True                                          # warm the model when the website starts
+
+# Public limits (Context 6.3, decisions E-124 to E-127; docs/LIMITS.md has the arithmetic).
+DAILY_LIMIT = _env_int("EMOLE_DAILY_LIMIT", 10)            # questions a day for one visitor
+IP_DAILY_LIMIT = _env_int("EMOLE_IP_DAILY_LIMIT", 30)      # looser ceiling for one (hashed) IP
+SITE_DAILY_CAP = _env_int("EMOLE_SITE_DAILY_CAP", 450)     # questions a day for the whole site
+FLOOD_PER_MINUTE = _env_int("EMOLE_FLOOD_PER_MINUTE", 10)  # requests a minute to the ask route
+LIMIT_TZ = _env_str("EMOLE_LIMIT_TZ", "America/Los_Angeles")   # when "a day" ends (Gemini's clock)
+# Where the visitor's IP comes from. Empty = the connection itself (right on a laptop).
+# Behind a proxy that you trust, name its header; for X-Forwarded-For, PROXY_HOPS says how
+# many addresses at the END of the list were added by proxies you trust. Step 5 sets the
+# values for Render after checking them on the live service (docs/LIMITS.md).
+CLIENT_IP_HEADER = os.environ.get("EMOLE_CLIENT_IP_HEADER", "").strip().lower()
+PROXY_HOPS = _env_int("EMOLE_PROXY_HOPS", 1)
+
+# Links on the "demo is full today" card and the landing page. The demo video arrives in
+# Step 6; until then the landing page says it is coming (any address starting "/#").
+DEMO_VIDEO_URL = _env_str("EMOLE_DEMO_VIDEO_URL", "/#demo")
+LOCAL_SETUP_URL = "https://github.com/Dee-ui/emole#run-it"
+GITHUB_URL = "https://github.com/Dee-ui/emole"
+
+# The landing page's "Built to be tested" band reads its figures from the evidence itself
+# (decision E-122: no typed-in numbers). Accuracy: the lead model's full Step 3 run on the
+# 77 test questions, as recorded in docs/EVALUATION.md. Attacks: the number of cases in the
+# injection suite, which CI runs on every push and which must all be blocked.
+SITE_ACCURACY_RUN = PROJECT_ROOT / "docs" / "evidence" / "step3" / "eval" / \
+    "gemini_gemini-3.5-flash-lite__20261212_073106"
+
+# ---------------------------------------------------------------------------
+# VOICE (Step 4 group 3, decisions E-155 to E-160; the earlier build's settings, made female)
+# ---------------------------------------------------------------------------
+# Two ways to speak and listen, chosen by what is installed, never by a switch to forget:
+#   local and team modes, with requirements-voice.txt and the models downloaded:
+#       listening: Whisper on this computer; speaking: Kokoro on this computer
+#   otherwise (always in public mode): the browser's own speech, free for the server
+# Downloaded models live in models/ (git-ignored); scripts/download_models.py fetches them.
+MODELS_DIR = PROJECT_ROOT / "models"
+KOKORO_DIR = MODELS_DIR / "kokoro"
+KOKORO_MODEL = KOKORO_DIR / "kokoro-v1.0.onnx"
+KOKORO_VOICES = KOKORO_DIR / "voices-v1.0.bin"
+STT_MODEL = _env_str("EMOLE_STT_MODEL", "small.en")    # the earlier build's best balance
+STT_DIR = MODELS_DIR / "whisper" / STT_MODEL
+STT_BEAM_SIZE = 3
+MAX_RECORDING_SECONDS = 30
+MAX_AUDIO_BYTES = 2 * 1024 * 1024                           # about 30 s of compressed speech, with room
+VOICE_ON = _env_bool("EMOLE_VOICE", True)       # local and team: Whisper and Kokoro, if present
+
+# Her voice, and how she says her own name: chosen by the owner by ear on the voice test
+# page on 26 Dec 2026 (Q-30, decision E-164). .env can still override each one.
+TTS_VOICE = _env_str("EMOLE_TTS_VOICE", "af_alloy")  # a female voice in Kokoro v1.0
+TTS_SPEED = 1.0
+NAME_PHONEMES = _env_str("EMOLE_NAME_PHONEMES", "imˈɔlɛ")       # "ee-MAW-leh"
+BROWSER_NAME_SPELLING = _env_str("EMOLE_NAME_SPELLING", "imaulleh")   # for browser voices
+INTRO_CLIP = PROJECT_ROOT / "web" / "static" / "audio" / "emole_intro.wav"   # scripts/make_intro_audio.py
+INTRO_TEXT = "I'm Emolé. An expert on Movement, Output, Life and Energy."
+
+# What is said aloud (decision E-167): the whole answer, lists included, read as sentences,
+# then any note under it. Only a very long list is cut short ("and 9 more, on screen").
+MAX_SPOKEN_CHARS = 1500
+MAX_SPOKEN_ITEMS = 12
+SPEECH_ROUND_FROM = 1_000_000          # 23,160,068 is said "about twenty-three point two million"
+
+# Her own voice in the visitor's browser (public mode, decision E-165): "Load her voice"
+# downloads Kokoro once into the browser (about 115 MB, kept in its cache) and speaks there,
+# so the server still pays nothing. The model comes from Hugging Face, pinned to one exact
+# version; the code that runs it is served by this site from web/static/vendor/, put there
+# by scripts/download_browser_voice.py (fingerprints checked). No files there: no button.
+BROWSER_TTS_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX"
+BROWSER_TTS_REVISION = "1939ad2a8e416c0acfeecc08a694d14ef25f2231"   # checked 28 Dec 2026
+BROWSER_TTS_DTYPE = "q8"                    # onnx/model_quantized.onnx, 92.4 MB
+BROWSER_TTS_DOWNLOAD_MB = 115               # model + runtime, said on the button
+VENDOR_DIR = PROJECT_ROOT / "web" / "static" / "vendor"
+BROWSER_TTS_FILES = ("transformers.min.js", "phonemizer.js",
+                     "ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm")

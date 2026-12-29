@@ -10,6 +10,9 @@ It answers four questions:
   4. Which columns are FLAGGED by the rule written before the first real build
      (see config.FLAG_*). A flag means "look at this", never "drop it": drops are
      agreed with the owner.
+
+summary() gives the same column facts as a small dict for the website's "What she knows"
+drawer (/api/coverage, Step 4), so the page and this report can never disagree.
 """
 import datetime as dt
 from pathlib import Path
@@ -99,6 +102,42 @@ def flags(wide: pd.DataFrame, meta: pd.DataFrame, peers: pd.DataFrame) -> list:
             out.append((col, f"peers missing more than {config.FLAG_MAX_PEER_GAPS} of the latest "
                              f"{config.RECENT_YEARS} years: {', '.join(bad)}"))
     return out
+
+
+LETTER_NAMES = {"M": "Movement", "O": "Output", "L": "Life", "E": "Energy"}
+
+
+def summary(db_path: Path = None) -> dict:
+    """What the data covers, from the same column_meta the report's table shows.
+
+    A column is starred when its newest year is not its broad-coverage year: that newest
+    year has far fewer countries (the report's own "latest" against "broad" rule), so the
+    country count shown is the broad year's, with that year beside it."""
+    from emole.pipeline.columns import COLUMNS
+    con = duckdb.connect(str(db_path or config.DB_PATH), read_only=True)
+    try:
+        meta = con.execute("SELECT * FROM column_meta").fetchdf()
+        n, y0, y1 = con.execute(
+            "SELECT count(DISTINCT iso3), min(year), max(year) FROM country_year").fetchone()
+    finally:
+        con.close()
+    columns = []
+    for m in meta.to_dict("records"):
+        latest, broad = _year(m["latest_year"]), _year(m["latest_broad_year"])
+        starred = latest is not None and broad is not None and latest != broad
+        label = COLUMNS[m["column"]]["label"]
+        columns.append({
+            "column": m["column"], "letter": m["letter"], "letter_name": LETTER_NAMES[m["letter"]],
+            "label": label[0].upper() + label[1:], "unit": m["unit"],
+            "latest_year": latest, "broad_year": broad, "starred": starred,
+            "countries": _year(m["countries_broad"] if starred else m["countries_latest"]),
+            "countries_year": broad if starred else latest,
+        })
+    return {"countries": int(n), "year_from": int(y0), "year_to": int(y1), "columns": columns}
+
+
+def _year(value):
+    return None if value is None or pd.isna(value) else int(value)
 
 
 def _md_table(df: pd.DataFrame) -> str:

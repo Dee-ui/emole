@@ -1,0 +1,13 @@
+# Voice on your own computer (Step 4 group 3): local and team modes only. NOT for the public
+# server (it uses the browser's own speech) and never installed in CI.
+#     pip install -r requirements-voice.txt
+#     python scripts/download_models.py        (the models themselves, about 830 MB, once)
+# Versions checked on PyPI for Python 3.11 on 25 Dec 2026.
+kokoro-onnx==0.6.1        # her voice (Kokoro v1.0 through onnxruntime); brings espeak for pronunciation
+faster-whisper==1.2.1     # listening (Whisper), with huggingface_hub to download the model
+soundfile==0.14.0         # writes her voice as WAV clips
+
+# Optional: clearer pronunciation of unusual words (the earlier build measured words heard
+# wrong falling from about 15% to 1.4%). It is large (it brings PyTorch and spaCy, about
+# 1 GB), so it is left out of the one-click setup. Emolé uses it automatically if present:
+#     pip install "misaki[en]==0.9.4"
