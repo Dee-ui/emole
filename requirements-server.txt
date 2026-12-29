@@ -1,0 +1,19 @@
+# requirements-server.txt: only what the public website needs while it runs (Step 5, E-176).
+# The Docker image installs this file, not requirements.txt: no tests, no code checks, no
+# matplotlib, no Parquet reader, no local-model client. A smaller image starts faster and
+# leaves more of the free server's 512 MB for answering.
+# Every version is the same as in requirements.txt; tests/test_deploy.py checks that.
+duckdb==1.4.5
+pandas==2.3.3
+numpy==2.4.6
+PyYAML==6.0.3
+openai==3.57.0
+python-dotenv==1.2.4
+plotly==6.9.0
+fastapi==0.168.4
+starlette==1.11.2
+uvicorn==0.58.0
+itsdangerous==2.2.0
+bcrypt==5.1.0
+tzdata==2026.6
+num2words==0.5.14

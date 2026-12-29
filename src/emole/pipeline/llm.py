@@ -36,6 +36,8 @@ import sys
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 from emole import config
@@ -88,6 +90,20 @@ class Link:
 # ---------------------------------------------------------------------------
 # THE CHAIN
 # ---------------------------------------------------------------------------
+_left_out = ContextVar("providers_left_out", default=frozenset())
+
+
+@contextmanager
+def without(*providers):
+    """Leave providers out of the chain for the questions asked inside this block only, such as
+    Gemini for a visitor its free terms do not cover (E-179). Other visitors are not affected."""
+    token = _left_out.set(frozenset(providers))
+    try:
+        yield
+    finally:
+        _left_out.reset(token)
+
+
 def chain() -> list:
     """The providers to try, in order, as Link objects."""
     if config.EMOLE_MODE not in config.MODES:
@@ -100,7 +116,8 @@ def chain() -> list:
         if provider not in config.PROVIDERS or not model:
             raise ValueError(f"Provider chain entry {entry!r} must look like 'groq:<model name>'. "
                              f"Known providers: {', '.join(config.PROVIDERS)}")
-        links.append(Link(provider, model))
+        if provider not in _left_out.get():
+            links.append(Link(provider, model))
     return links
 
 
@@ -170,17 +187,34 @@ def _send_ollama(link, messages, temperature, max_tokens, stop):
 THINK = re.compile(r"<think>.*?</think>", re.S | re.I)
 
 
+def _hosted_client(provider: str, key: str):
+    import openai
+    client = _clients.get(provider)
+    if client is None:
+        client = _clients[provider] = openai.OpenAI(
+            api_key=key, base_url=config.PROVIDERS[provider]["base_url"], timeout=config.HOSTED_TIMEOUT_SEC,
+            max_retries=0)                       # the chain decides what to do next, not the client
+    return client
+
+
+def prepare_hosted() -> None:
+    """Load the hosted models' client library and make the clients. Nothing is sent and no
+    quota is used. On Render's free server this takes seconds, so the website does it in the
+    background as it starts, not during the first visitor's question (Step 5)."""
+    for link in chain():
+        spec = config.PROVIDERS[link.provider]
+        key = os.environ.get(spec.get("key_env") or "", "").strip()
+        if spec["kind"] == "openai" and key:
+            _hosted_client(link.provider, key)
+
+
 def _send_openai(link, messages, temperature, max_tokens, stop):
     import openai
     spec = config.PROVIDERS[link.provider]
     key = os.environ.get(spec["key_env"], "").strip()
     if not key:
         raise MissingKey(link.provider, spec["key_env"])
-    client = _clients.get(link.provider)
-    if client is None:
-        client = _clients[link.provider] = openai.OpenAI(
-            api_key=key, base_url=spec["base_url"], timeout=config.HOSTED_TIMEOUT_SEC,
-            max_retries=0)                       # the chain decides what to do next, not the client
+    client = _hosted_client(link.provider, key)
     kwargs = {"model": link.model, "messages": messages}
     if spec.get("temperature", True):
         kwargs["temperature"] = temperature

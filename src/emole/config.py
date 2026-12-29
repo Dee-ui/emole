@@ -233,12 +233,17 @@ MAX_ROWS = 5000               # never pull more rows than this into memory
 # Limits that stop one message from costing too much (Step 3 injection suite, E-101):
 MAX_QUESTION_CHARS = 500      # longer messages get a polite "too long" reply and no model call
 QUERY_TIMEOUT_SEC = 10        # a query still running after this is stopped (real ones take milliseconds)
-DB_MEMORY_LIMIT = "500MB"     # the most memory one query may use (the whole table is about 10 MB)
+# The most memory one query may use (the whole table is about 10 MB). Render's free server has
+# 512 MB for everything, so render.yaml sets 128MB there.
+DB_MEMORY_LIMIT = os.environ.get("EMOLE_DB_MEMORY", "").strip() or "500MB"
 DB_THREADS = 2                # processor threads one query may use
 RANKING_LIMIT = 10            # "top countries" without a number means the top 10
 MAX_HISTORY_TURNS = 3         # earlier questions a chat keeps (follow-ups read only the last one, E-83)
 SHOW_SQL = True               # show the SQL in the terminal chat
-LOG_QUERIES = True            # save question, SQL, timing and provider (never result rows)
+# Save question, SQL, timing and provider (never result rows), to improve Emolé on your own
+# computer. NEVER in public mode: the page promises visitors that nothing they ask is kept on
+# the server (Step 5, E-180; until then public mode kept this diary too).
+LOG_QUERIES = EMOLE_MODE != "public"
 EVAL_DIR = LOGS_DIR / "eval"                 # evaluation runs, resumable (git-ignored)
 SECURITY_DIR = LOGS_DIR / "security"         # injection suite runs on real models (git-ignored)
 EVIDENCE_DIR = DOCS_DIR / "evidence" / "step3"  # finished runs copied here are public
@@ -290,10 +295,25 @@ FLOOD_PER_MINUTE = _env_int("EMOLE_FLOOD_PER_MINUTE", 10)  # requests a minute t
 LIMIT_TZ = _env_str("EMOLE_LIMIT_TZ", "America/Los_Angeles")   # when "a day" ends (Gemini's clock)
 # Where the visitor's IP comes from. Empty = the connection itself (right on a laptop).
 # Behind a proxy that you trust, name its header; for X-Forwarded-For, PROXY_HOPS says how
-# many addresses at the END of the list were added by proxies you trust. Step 5 sets the
-# values for Render after checking them on the live service (docs/LIMITS.md).
+# many addresses at the END of the list were added by proxies you trust. render.yaml sets the
+# value for Render, and scripts/check_live.py proves it on the live site (docs/LIMITS.md).
 CLIENT_IP_HEADER = os.environ.get("EMOLE_CLIENT_IP_HEADER", "").strip().lower()
 PROXY_HOPS = _env_int("EMOLE_PROXY_HOPS", 1)
+
+# Google's Gemini terms let an app use the free (unpaid) quota only for people outside the
+# European Economic Area, Switzerland and the United Kingdom (Step 5, E-179). Name the header
+# that carries the visitor's country, and visitors from there are answered without Gemini. An
+# unknown country is treated the same way. Empty = no check (your own computer).
+COUNTRY_HEADER = os.environ.get("EMOLE_COUNTRY_HEADER", "").strip().lower()
+NO_FREE_GEMINI = frozenset(
+    "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE "   # the EU
+    "IS LI NO CH GB "                                              # the rest of the EEA, and the two others
+    "AX GF GP MQ RE YT MF".split())                                # parts of EU countries with their own code
+
+# What is running: Render gives the commit. Shown by /healthz, so a check can tell which
+# version is live.
+VERSION = (os.environ.get("RENDER_GIT_COMMIT", "").strip() or "local")[:7]
+PACKED_DIR = PROJECT_ROOT / "web" / "packed"      # small copies made by scripts/pack_static.py
 
 # Links on the "demo is full today" card and the landing page. The demo video arrives in
 # Step 6; until then the landing page says it is coming (any address starting "/#").
@@ -333,7 +353,11 @@ TTS_VOICE = _env_str("EMOLE_TTS_VOICE", "af_alloy")  # a female voice in Kokoro 
 TTS_SPEED = 1.0
 NAME_PHONEMES = _env_str("EMOLE_NAME_PHONEMES", "imˈɔlɛ")       # "ee-MAW-leh"
 BROWSER_NAME_SPELLING = _env_str("EMOLE_NAME_SPELLING", "imaulleh")   # for browser voices
-INTRO_CLIP = PROJECT_ROOT / "web" / "static" / "audio" / "emole_intro.wav"   # scripts/make_intro_audio.py
+# Recorded once with Kokoro by scripts/make_intro_audio.py: her introduction, and her fixed
+# replies ("Hello! ...", "I'm Emolé ..."), so they play without a pause on every device (E-183).
+AUDIO_DIR = PROJECT_ROOT / "web" / "static" / "audio"
+INTRO_CLIP = AUDIO_DIR / "emole_intro.mp3"
+INTRO_CLIP_WAV = AUDIO_DIR / "emole_intro.wav"        # the first version (eight times the size)
 INTRO_TEXT = "I'm Emolé. An expert on Movement, Output, Life and Energy."
 
 # What is said aloud (decision E-167): the whole answer, lists included, read as sentences,

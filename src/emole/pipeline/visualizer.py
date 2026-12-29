@@ -19,15 +19,11 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-import matplotlib
 import pandas as pd
+import plotly.express as px
 
-matplotlib.use("Agg")                       # draw to files, no screen needed
-import matplotlib.pyplot as plt  # noqa: E402
-import plotly.express as px  # noqa: E402
-
-from emole import config  # noqa: E402
-from emole.pipeline import catalog  # noqa: E402
+from emole import config
+from emole.pipeline import catalog
 from emole.pipeline.columns import COLUMNS  # noqa: E402
 
 CHART_WORDS = ("chart", "plot", "graph", "visuali", "diagram")
@@ -216,7 +212,8 @@ def build_figure(question: str, df):
                          value_vars=spec["measures"], var_name="measure", value_name="value")
         long["measure"] = long["measure"].map(measure_title)
         long["_label"] = _labels(long["value"], sparse=False)
-        fig = px.line(long, x="year", y="value", facet_row="measure", markers=True, text="_label",
+        fig = px.line(long, render_mode="svg", x="year", y="value", facet_row="measure", markers=True,
+                      text="_label",
                       title=title, color_discrete_sequence=COLORWAY,
                       height=260 * len(spec["measures"]) + 80)
         fig.update_yaxes(matches=None, title_text="")
@@ -229,7 +226,8 @@ def build_figure(question: str, df):
         if spec["kind"] == "pie":
             fig = px.pie(data, names=x, values=y, title=title, color_discrete_sequence=COLORWAY)
         elif spec["kind"] == "line":
-            fig = px.line(data, x=x, y=y, color=series, markers=True, text="_label", title=title,
+            fig = px.line(data, render_mode="svg", x=x, y=y, color=series, markers=True, text="_label",
+                          title=title,
                           labels=labels, color_discrete_sequence=COLORWAY)
             fig.update_traces(textposition="top center")
         else:
@@ -256,6 +254,11 @@ def build_figure(question: str, df):
 
 
 def _save_png(question: str, data: pd.DataFrame, spec: dict, path: Path) -> None:
+    # Loaded only when a picture file is made (the terminal chat). The website draws charts in
+    # the browser, so the small free server never loads matplotlib (Step 5).
+    import matplotlib
+    matplotlib.use("Agg")                   # draw to files, no screen needed
+    import matplotlib.pyplot as plt
     measures = spec["measures"] if spec["facets"] else spec["measures"][:1]
     fig, axes = plt.subplots(len(measures), 1, figsize=(10, 3.2 * len(measures) + 1.5), squeeze=False)
     for ax, y in zip(axes[:, 0], measures, strict=True):

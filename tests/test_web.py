@@ -211,7 +211,7 @@ def test_public_mode_has_no_chats_and_no_sign_in(site):
     assert client.post("/api/login", json={"username": "a", "password": "b"}).status_code == 404
     assert client.get("/login", follow_redirects=False).headers["location"] == "/app"
     assert client.get("/vendor/plotly.min.js").status_code == 200
-    assert client.get("/healthz").json() == {"ok": True, "mode": "public"}
+    assert client.get("/healthz").json() == {"ok": True, "mode": "public", "version": config.VERSION}
 
 
 def test_page_scripts_write_no_html():

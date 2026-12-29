@@ -3,7 +3,9 @@
 # Step 3: the injection suite with the compromised stand-in model, shown as its own step,
 #         and the README badge. Step 4: the suite's 5 web cases run through the website's
 #         API too (50 of 50), and the website's own tests run with the others.
-#         Step 5 adds the Docker build and health check.
+# Step 5: a second job builds the Docker image Render uses, starts it with the free server's
+#         512 MB of memory, and checks the running site (scripts/check_live.py). Render puts a
+#         push to main online only when both jobs are green.
 # No API keys are used here, and none are needed: the defences are in code, so the
 # stand-in model is enough to prove them. MLflow (requirements-eval.txt) is not installed.
 name: ci
@@ -36,3 +38,23 @@ jobs:
         run: |
           pytest tests/security
           python scripts/run_security.py --standin
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t emole .
+      - name: Start it like Render does (512 MB, no keys)
+        run: |
+          docker run -d --name emole --memory 512m -p 8000:8000 \
+            -e SESSION_SECRET=ci-only-not-a-secret -e EMOLE_CLIENT_IP_HEADER=cf-connecting-ip \
+            -e EMOLE_COUNTRY_HEADER=cf-ipcountry -e EMOLE_DB_MEMORY=128MB emole
+      - name: Check the running site
+        run: python scripts/check_live.py http://127.0.0.1:8000 --wait 90
+      - name: Show its memory and its log
+        if: always()
+        run: |
+          docker stats --no-stream emole
+          docker logs emole

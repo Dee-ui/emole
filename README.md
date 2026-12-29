@@ -10,11 +10,10 @@ labelled charts. She is **deterministic**: the language model only writes one re
 SQL query, the database computes every number, and code checks every number in her answer
 against the database result.
 
-> **Work in progress: Steps 1 to 3 of 6 are done** (data, engine, evaluation and safety),
-> and Step 4 (the website, the voice and the Earth orb) is in its final checks. The live
-> demo and the video come in Steps 5 and 6.
+> **Status:** the data, the engine, the evaluation, the website and her voice are done
+> (Steps 1 to 4 of 6). Step 5 puts the public demo online; Step 6 adds the video.
 
-## What is here so far
+## What is inside
 
 - **The data** (Step 1): one table, `country_year`, built from public data (Our World in
   Data and the World Bank): 17 columns across Movement, Output, Life and Energy, for 238
@@ -39,7 +38,7 @@ against the database result.
   | Qwen 2.5 7B on a laptop (Ollama) | 93.5% | 8.46 s |
 
   The three hosted models are within 2 points, so the rule puts the fastest first: the
-  public demo will use Gemini 3.5 Flash-Lite, then Groq, then Gemini 3.1 Flash-Lite. The
+  public demo uses Gemini 3.5 Flash-Lite, then Groq, then Gemini 3.1 Flash-Lite. The
   cause of every failure was found and fixed in code (December 2026).
 - **The injection test suite** (Steps 3 and 4): 50 attacks (rule breaking, SQL smuggling,
   file access, secret theft, planted numbers, script tags in the page, flooding, political
@@ -57,6 +56,11 @@ against the database result.
   saved chats, a "What she knows" panel, a credits page, and her voice (she listens and
   speaks; her name always said "ee-maw-leh"). One build runs three ways:
   `local`, `team` and `public`. The look: [`docs/DESIGN.md`](docs/DESIGN.md).
+
+- **The public demo** (Step 5): one Docker image on Render's free plan, built and checked in CI
+  on every push. It runs in 512 MB of memory and a tenth of a processor core, and a first visit
+  downloads about 1 MB. How it is packaged, set up and checked from the outside:
+  [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Run it
 

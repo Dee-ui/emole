@@ -116,8 +116,9 @@ with the breathing. The period is one setting: `TURN_SECONDS` at the top of
 | touch | a gold ripple spreads from where it was touched, like a drop on still water |
 
 **The waves are water, not rings** (the Step 4 close-out, decision E-171: the owner found
-thin perfect circles plain). Each wave has a soft front with smaller crests trailing behind
-it on a gentle swell; its front wobbles a little as it travels (more as it grows, and more
+thin perfect circles plain). At most two gold waves travel at once, about half the globe's
+radius apart, and each is one soft swell with nothing trailing behind it (Step 5, E-181: with
+three waves and small crests behind each, they sat too close together). Its front wobbles a little as it travels (more as it grows, and more
 when her voice is louder); its brightness shimmers unevenly round the edge, so parts of it
 catch the light and parts fade. With reduced motion, a steady soft glow instead.
 
@@ -204,6 +205,10 @@ cannot load, she keeps the browser's voice and says so.
 **Her name, always "ee-maw-leh"** (E-156, E-158, E-159):
 - Kokoro says it from approved sounds (`NAME_PHONEMES`): the text is cut at every "Emolé"
   and the sounds go in between, so no voice ever guesses from the spelling.
+- Her fixed replies ("hi", "what is your name", "thanks", and the reply to a question that asks
+  for an opinion) are recorded too, each as one small MP3 clip, so they play in her own voice
+  with no pause between sentences on every device (Step 5, E-183). A clip is used only for the
+  exact words, voice and name sounds it was made with.
 - Her introduction ("I'm Emolé. An expert on Movement, Output, Life and Energy.") is a
   recorded clip made once with Kokoro (`scripts/make_intro_audio.py`), so the public site
   says her name right at no cost. "Hear her say her name" (landing) and "Hear her intro"
@@ -224,7 +229,8 @@ sentence of a list and said "The full details are on screen"; the owner found th
 the point of a voice. The screen always keeps the exact figures (`web/speech_text.py`).
 
 **Speaking a question:** the microphone button; the words appear in the box; after a
-5-second "Sending in 5..." (or "Edit first") the question is sent (E-160, 5 seconds from
+5-second "Sending in 5..." the question is sent, unless the visitor presses "Edit first",
+clicks in the box or types, which stops the countdown and keeps the words (E-182) (E-160, 5 seconds from
 the close-out, E-170). With browser
 recognition, a note says that Chrome sends the recording to Google to turn it into text;
 with Whisper, "Listening on this computer". Answers are spoken when "Speak answers" is on,

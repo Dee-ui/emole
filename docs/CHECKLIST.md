@@ -28,6 +28,8 @@ and the second address in the start message (docs/TEAM_SETUP.md).
 |---|---|---|---|
 | The microphone: speak a question, see it typed, "Sending in 5...", then answered | | | |
 | "Edit first" during the countdown stops the sending | | | |
+| A click in the text box during the countdown stops it too, and the words can be edited | | | |
+| "hi" plays as one clip with no pause between sentences (after `make_intro_audio.py`) | | | |
 | Public mode: the note says Chrome sends the recording to Google | | | |
 | Local with voice installed: the note says "Listening on this computer" | | | |
 | "Speak answers" on: answers are spoken; off: silent | | | |

@@ -25,6 +25,7 @@ resets them. The providers' own limits stay the real backstop.
 """
 import hashlib
 import hmac
+import ipaddress
 import threading
 import time
 from collections import deque
@@ -81,6 +82,14 @@ class Limiter:
     def ip_key(self, ip: str, now: float = None) -> str:
         """A short hash of the IP, salted with a secret that changes every day. The raw IP
         is never kept anywhere."""
+        try:
+            address = ipaddress.ip_address((ip or "").strip())
+            if address.version == 6 and address.ipv4_mapped is None:
+                # One home or phone holds a whole /64 block of IPv6 addresses and can change
+                # within it at will, so the block is what counts (Step 5, E-177).
+                ip = str(ipaddress.ip_network((address, 64), strict=False))
+        except ValueError:
+            pass
         salt = hmac.new(self._secret, self.day(now).encode("ascii"), hashlib.sha256).digest()
         return hmac.new(salt, (ip or "?").encode("utf-8"), hashlib.sha256).hexdigest()[:20]
 

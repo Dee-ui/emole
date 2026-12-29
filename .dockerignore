@@ -1,0 +1,21 @@
+# .dockerignore: what never goes into the Docker build (Step 5). Start from "nothing", then
+# list what the Dockerfile really needs, so a key, a saved chat or a note cannot slip in.
+*
+!pyproject.toml
+!requirements-server.txt
+!requirements-build.txt
+!src
+!scripts
+!web
+!data/sources.yaml
+!data/processed
+!data/reference
+!tests/security/injection_cases.jsonl
+!docs/evidence/step3/eval/gemini_gemini-3.5-flash-lite__20261212_073106
+
+# Made again inside the build, or not needed there
+web/packed
+web/static/vendor
+**/__pycache__
+**/*.egg-info
+**/.env*
