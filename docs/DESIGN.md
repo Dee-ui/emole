@@ -3,7 +3,8 @@
 The look the owner reviewed on a design canvas on 12 December 2026 (five boards: landing
 page, chat page, design note, the "What she knows" drawer, the daily limits), with the
 changes he asked for on 19, 24 and 25 December 2026. This file is the reference for every
-page; the decision numbers (E-...) point to `PROJECT_STATE.md` section 4.
+page; the decision numbers (E-...) point to the project's decision log, which the owner keeps
+on his own computer.
 
 **Built in:** Step 4 group 2 (25 December 2026); her voice in group 3 (section 7).
 
@@ -109,10 +110,16 @@ with the breathing. The period is one setting: `TURN_SECONDS` at the top of
 | State | What the orb does |
 |---|---|
 | idle | slow breathing (3.9 to 4.9 s a breath); keeps turning |
-| listening | sage ripples follow the live microphone level (group 3 feeds the level) |
+| listening | sage waves drawn in towards the Earth, their fronts bending with the live microphone level |
 | thinking | a gold arc races round the rim, while an answer is on its way |
-| speaking | pulses with her voice, with gold rings spreading out (group 3) |
-| touch | a gold ripple spreads from where it was touched |
+| speaking | pulses with her voice, with gold waves spreading out like ripples on water |
+| touch | a gold ripple spreads from where it was touched, like a drop on still water |
+
+**The waves are water, not rings** (the Step 4 close-out, decision E-171: the owner found
+thin perfect circles plain). Each wave has a soft front with smaller crests trailing behind
+it on a gentle swell; its front wobbles a little as it travels (more as it grows, and more
+when her voice is louder); its brightness shimmers unevenly round the edge, so parts of it
+catch the light and parts fade. With reduced motion, a steady soft glow instead.
 
 **How it is built.**
 - `scripts/make_earth_textures.py` (tools-only libraries in `requirements-tools.txt`) makes
@@ -129,7 +136,7 @@ with the breathing. The period is one setting: `TURN_SECONDS` at the top of
   coastlines do not shimmer at the edge, and there is no seam where the map's two ends meet
   (the usual way, from neighbouring pixels, drew a thin dotted seam; seen and fixed on
   25 December 2026).
-- No WebGL: the still picture stays and a 2D canvas draws the state rings round it.
+- No WebGL: the still picture stays and a 2D canvas draws gently wavy outlines round it.
   A slow computer: fewer pixels are drawn. A hidden tab: nothing is drawn.
 
 ## 6. The pages
@@ -175,43 +182,67 @@ her name.
 at 2 or fewer, the countdown at 0; the used-up box in the composer's place; the "demo is
 full today" card) follow boards G.6 and G.7.
 
-## 7. Her voice (Step 4 group 3, decisions E-155 to E-160)
+## 7. Her voice (Step 4 group 3 and close-out, decisions E-155 to E-160, E-164 to E-170)
 
-**Two ways, chosen by what is installed** (never a switch to forget):
+**Two ways, chosen by what is installed** (never a switch to forget), and a third the visitor
+chooses:
 
 | | Listening | Speaking | Where |
 |---|---|---|---|
 | On your own computer | Whisper `small.en`, with a hint of the country and measure names | Kokoro v1.0, a female English voice | local and team modes with `requirements-voice.txt` and `scripts/download_models.py` |
 | The browser's own | the browser's speech recognition (Chrome, Edge, Safari; none in Firefox, so the microphone is hidden there) | the browser's voices, a female English voice from a preference list (Edge's natural voices first) | the public demo, and any copy without the models |
+| Her own voice in the browser (E-165) | as above | Kokoro, downloaded once into the visitor's browser when they press "Load her voice" (about 115 MB, then from the browser's cache) and run there, off the page's main thread | the public demo, once `scripts/download_browser_voice.py` has put its code in `web/static/vendor/` |
+
+**"Load her voice"** (public mode): a button in the top bar shows the download size. Pressed,
+it reads "Loading her voice 34%", then "Her own voice" (gold). Pressed again, it switches back
+to the browser's voice and forth. A visitor who chose it before, and whose browser still holds
+the model, gets it again quietly on the next visit, with no new download. The model comes from
+Hugging Face, pinned to one version (`BROWSER_TTS_REVISION`); the code that runs it is served
+by the site itself, so the security policy still allows scripts from the site only. If it
+cannot load, she keeps the browser's voice and says so.
 
 **Her name, always "ee-maw-leh"** (E-156, E-158, E-159):
 - Kokoro says it from approved sounds (`NAME_PHONEMES`): the text is cut at every "Emolé"
   and the sounds go in between, so no voice ever guesses from the spelling.
-- Her introduction ("I'm Emolé, an expert on Movement, Output, Life and Energy.") is a
+- Her introduction ("I'm Emolé. An expert on Movement, Output, Life and Energy.") is a
   recorded clip made once with Kokoro (`scripts/make_intro_audio.py`), so the public site
   says her name right at no cost. "Hear her say her name" (landing) and "Hear her intro"
   (chat) play it; they appear once the clip exists.
 - Browser voices get an approved respelling (`BROWSER_NAME_SPELLING`).
-- All three are chosen by ear on the voice test page (`/voice-test`, local mode only) and
-  approved by the owner (Q-30).
+- All three were chosen by the owner by ear on the voice test page (`/voice-test`, local mode
+  only) on 26 December 2026 (Q-30, E-164): the Kokoro voice `af_alloy`, her name's sounds
+  `imˈɔlɛ` (ee-MAW-leh), and the browser respelling `imaulleh`. Her own voice in the browser
+  uses the same voice and sounds.
 
-**What she says:** the first sentences of an answer, rewritten for speaking (numbers as
-words, big numbers rounded, "GDP" as "G D P", years as "twenty twenty-three"); never a
-table or a list ("The full details are on screen"). The screen always keeps the exact
-figures (`web/speech_text.py`).
+**What she says** (E-167): the whole answer, rewritten for speaking (numbers as words, big
+numbers rounded, "GDP" as "G D P", years as "twenty twenty-three"), then any note under it
+("A note: ..."). A list is read line by line as sentences ("Ghana, from three thousand ...").
+The list of measures is read by heading, names only ("Movement: air passengers, airline
+departures ..."). Only a list longer than 12 lines is cut ("And 9 more, on screen"), and the
+whole is capped at about 1,500 characters. Until the close-out she read only the first
+sentence of a list and said "The full details are on screen"; the owner found that defeated
+the point of a voice. The screen always keeps the exact figures (`web/speech_text.py`).
 
 **Speaking a question:** the microphone button; the words appear in the box; after a
-3-second "Sending in 3..." (or "Edit first") the question is sent (E-160). With browser
+5-second "Sending in 5..." (or "Edit first") the question is sent (E-160, 5 seconds from
+the close-out, E-170). With browser
 recognition, a note says that Chrome sends the recording to Google to turn it into text;
 with Whisper, "Listening on this computer". Answers are spoken when "Speak answers" is on,
 or when the question was spoken; "Listen" on any answer speaks it; a touch on the Earth
 stops her.
 
 **The orb with her voice:** listening follows the real microphone level; speaking follows
-the real sound of Kokoro's clips and the intro clip; browser voices give no sound to
+the real sound of every Kokoro clip and the intro clip, read from the clip's own samples
+before it plays and matched to its playing time (E-169); browser voices give no sound to
 measure, so a gentle level is made from their word events, with a timer where a voice sends
 none. While Kokoro makes her first sentence, the Earth shows the gold arc and "Getting ready
 to speak".
+
+**How sound is played** (E-169): one audio element plays every clip straight to the
+speakers. The visitor's first click plays a moment of silence on it, which unlocks it for
+every clip after, even one that arrives seconds later. Until the close-out, clips went
+through the browser's sound graph to be measured, and Edge played them silently that way.
+If a browser still refuses to play, a message says to press Listen.
 
 ## 8. Decisions behind this file
 
@@ -219,4 +250,4 @@ E-114 to E-123 (the bundle's DR-01 to DR-10, confirmed by the owner on 24 Decemb
 and from Step 4 group 2: E-142 (one masks map), E-143 ("What data do you have?" answered
 by code), E-144 (folding samples, resizable and hideable panels, the reset clock), E-145
 (the Yoruba word in Inter), E-146 (the local-mode installer goes in group 3), E-147 (a
-darker sage for charts); from group 3, E-154 to E-161.
+darker sage for charts); from group 3, E-154 to E-161; from the close-out, E-164 to E-171.

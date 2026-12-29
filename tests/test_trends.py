@@ -82,3 +82,37 @@ def test_the_engine_uses_it_and_spends_no_sentence_call(real_db, stand_in):
     assert out["kind"] == "chart" and out["used_model"]
     assert out["sentence"].startswith("Life expectancy rose in both countries between 1970 and 2023:")
     assert len(stand_in.calls) == 1                                                      # the SQL call only
+
+
+# ---------------------------------------------------------------- one year: rankings (E-166)
+def test_a_ranking_lists_every_place_not_the_first_two(real_db):
+    """The owner's sample review (26 Dec 2026): a model named two countries and said "the rest of
+    the countries are listed in the table". Code now lists all ten, highest first."""
+    from emole.pipeline import executor
+    df = executor.query("SELECT country, year, inflation_cpi_pct FROM country_year WHERE year = 2024 "
+                        "AND inflation_cpi_pct IS NOT NULL ORDER BY inflation_cpi_pct DESC LIMIT 10")
+    lines = trends.sentence("Which countries had the highest inflation in 2024?", df).splitlines()
+    assert lines[0] == "Inflation in 2024, from highest:" and len(lines) == 11
+    assert lines[1] == "- Argentina: 219.9%" and lines[-1] == "- Egypt: 28.3%"
+
+
+def test_groups_are_listed_too_and_order_is_claimed_only_when_true():
+    groups = pd.DataFrame({"group_name": ["Oceania", "Americas", "Africa"], "year": [2025] * 3,
+                           "co2_per_capita_t": [9.31, 6.96, 1.0]})
+    assert trends.ranking("", groups).splitlines() == [
+        "CO2 per person (tonnes per person) in 2025, from highest:",
+        "- Oceania: 9.31 tonnes", "- Americas: 6.96 tonnes", "- Africa: 1.00 tonnes"]
+    mixed = groups.assign(co2_per_capita_t=[6.96, 9.31, 1.0])
+    assert trends.ranking("", mixed).splitlines()[0] == "CO2 per person (tonnes per person) in 2025:"
+    two = groups.head(2)
+    assert trends.ranking("", two).splitlines()[0] == "CO2 per person (tonnes per person) in 2025:"
+
+
+def test_a_ranking_is_left_to_the_model_when_it_does_not_fit():
+    one = pd.DataFrame({"country": ["Nigeria"], "year": [2023], "population": [1.0]})
+    two_years = pd.DataFrame({"country": ["A", "B"], "year": [2022, 2023], "population": [1.0, 2.0]})
+    many = pd.DataFrame({"country": [f"C{i}" for i in range(11)], "year": [2023] * 11,
+                         "population": [float(i) for i in range(11)]})
+    worked_out = pd.DataFrame({"country": ["A", "B"], "year": [2023] * 2, "ratio": [1.0, 2.0]})
+    for df in (one, two_years, many, worked_out):
+        assert trends.ranking("", df) == ""

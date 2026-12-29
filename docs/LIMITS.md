@@ -4,7 +4,7 @@
 visitor shares, and the owner's own test runs use the same keys and the same daily quota.
 This page says what the free quotas are, how the limits were worked out from them, every
 setting, and how to change them. The code is `web/limits.py`; the decisions are E-124 to
-E-127 in `docs/PROJECT_STATE.md` (agreed as DR-11 to DR-14 on 19 December, confirmed by the
+E-127 in the project's decision log, kept by the owner (agreed as DR-11 to DR-14 on 19 December, confirmed by the
 owner on 24 December 2026).
 
 ## 1. The free quotas behind the public chain
@@ -94,5 +94,10 @@ settings) and restart. No code changes. For example, a group of friendly testers
   exactly what a typed one does: one question from the 10. Her recorded introduction is a
   small file (about 180 KB) served like any other. Whisper and Kokoro run only in local and
   team modes, on the owner's own computer, with no quota at all.
+- **"Load her voice"** (the Step 4 close-out) is free for the server too, with one cost to
+  watch: the visitor's browser downloads the 92 MB model from Hugging Face, not from this
+  site, but the code that runs it (about 24 MB, mostly one WebAssembly file) is served by
+  this site, once per visitor who presses the button (then from their browser's cache).
+  Step 5 checks Render's free bandwidth against that before launch.
 - **Re-check the quotas before launch** with `python scripts/check_providers.py` and in
   AI Studio: free limits change, as Groq's did on 24 December 2026.

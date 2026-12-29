@@ -6,6 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const SENTENCE = "Hello, I'm Emolé, an expert on Movement, Output, Life and Energy.";
   const SOUNDS = [
+    ["imˈɔlɛ", "ee-MAW-leh, the owner's choice (26 Dec 2026)"],
     ["ˈiːmɔːlɛ", "EE-maw-leh, strong first part"],
     ["iːmˈɔːlɛ", "ee-MAW-leh, strong middle"],
     ["iːmɔːlˈɛ", "ee-maw-LEH, strong end"],
@@ -13,7 +14,7 @@
     ["ˈiːmɔːleɪ", "EE-maw-lay"],
     ["ˌiːmɔːlˈeɪ", "ee-maw-LAY"],
   ];
-  const SPELLINGS = ["Ee-maw-leh", "Ee maw leh", "Eemawleh", "Ee-maw-lay", "Eemawlé", "Imole"];
+  const SPELLINGS = ["imaulleh", "Ee-maw-leh", "Ee maw leh", "Eemawleh", "Ee-maw-lay", "Eemawlé", "Imole"];
   let audio = null;
 
   function el(tag, cls, text) {
@@ -100,5 +101,7 @@
   } else {
     $("bUsed").textContent = "This browser has no voices.";
   }
-  $("bKeep").textContent = "EMOLE_NAME_SPELLING=Ee-maw-leh";
+  fetch("/api/voice").then((r) => r.json())
+    .then((v) => { $("bKeep").textContent = "EMOLE_NAME_SPELLING=" + (v.name_spelling || "imaulleh"); })
+    .catch(() => { $("bKeep").textContent = "EMOLE_NAME_SPELLING=imaulleh"; });
 })();

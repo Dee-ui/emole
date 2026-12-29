@@ -83,19 +83,41 @@
       ${lodExt ? "return texture2DLodEXT(map, uv, lod);" : "return texture2D(map, uv);"}
     }
 
+    // ---- water ripples (the Step 4 close-out, decision E-171). A ring drawn as a perfect thin
+    // circle looked plain; these waves behave like water instead: a sharp front with softer
+    // crests trailing behind it, a front that wobbles a little as it travels, and a
+    // brightness that shimmers unevenly round its edge.
+    float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 q) {                     // smooth value noise, 0 to 1
+      vec2 i = floor(q), f = fract(q);
+      vec2 w = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x),
+                 mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);
+    }
+    // d: how far behind the wave's front a point is (negative: the wave has not reached it).
+    // k: crests per unit; decay: how fast the trailing crests fade.
+    float wake(float d, float k, float decay) {
+      if (d < 0.0) return exp(-pow(d * k * 3.2, 2.0));                 // the soft leading edge
+      float crests = pow(0.5 + 0.5 * cos(d * k * 6.2831853), 2.0);     // ripples behind it
+      return (0.72 * crests + 0.28) * exp(-d * decay);                 // on a gentle swell
+    }
+    float wavy(vec2 q) { return 0.65 * noise(q) + 0.35 * noise(q * 2.3 + 11.0); }   // two scales
+
     void main() {
       float S = min(uRes.x, uRes.y);
       vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / S;
 
-      // Touch ripples: a gold ring spreads from each touch, with a fainter ring behind it.
+      // Touch ripples: a gold wave spreads from each touch, like a drop on still water.
       float tapRing = 0.0;
       for (int i = 0; i < ${MAX_TAPS}; i++) {
         vec4 t = uTaps[i];
         if (t.w <= 0.0) continue;
-        float dist = length(p - t.xy);
-        float front = t.z * ${TAP_SPEED.toFixed(2)};
+        vec2 away = p - t.xy;
+        float dist = length(away);
+        vec2 dir = away / max(dist, 1e-4);
+        float front = t.z * ${TAP_SPEED.toFixed(2)} + 0.012 * (noise(dir * 2.6 + t.z * 1.7) - 0.5);
         float fade = t.w * exp(-t.z * 1.4) * smoothstep(0.0, 0.06, t.z);
-        tapRing += (exp(-pow((dist - front) * 26.0, 2.0)) + 0.45 * exp(-pow((dist - front * 0.7) * 34.0, 2.0))) * fade;
+        tapRing += wake(front - dist, 24.0, 22.0) * (0.6 + 0.8 * noise(dir * 4.0 - t.z)) * fade;
       }
 
       float R = uRadius * (1.0 + uBreath + uLevel * 0.06);
@@ -144,20 +166,32 @@
       float o = max(rr - 1.0, 0.0);
       float out1 = step(1.0, rr);
       float near = exp(-o * 1.6);
-      // listening: sage waves that follow the microphone level (steady glow with reduced motion)
-      float wave = mix(pow(0.5 + 0.5 * sin((rr - uTime * 0.85) * 24.0), 6.0), 0.55, uReduced);
-      float rip = out1 * uRipple * wave * exp(-o * 3.2) * (0.25 + 1.2 * uLevel);
+      vec2 dir = s / max(rr, 1e-4);           // which way round the globe this point lies
+      // listening: sage waves drawn in, their fronts bending with the microphone level
+      // (a steady glow with reduced motion)
+      float bend = 0.09 * (wavy(dir * 1.7 + vec2(uTime * 0.27, 0.0)) - 0.5) * (0.6 + 1.2 * uLevel);
+      float train = pow(0.5 + 0.5 * sin((rr + bend - uTime * 0.5) * 17.0), 2.5);
+      float sheen = 0.15 + 1.25 * pow(wavy(dir * 2.8 + vec2(-uTime * 0.35, 5.0)), 1.6);
+      float wave = mix(train * sheen, 0.55, uReduced);
+      float rip = out1 * uRipple * wave * exp(-o * 3.0) * (0.25 + 1.2 * uLevel);
       // thinking: a gold arc racing round the rim (a whole faint ring with reduced motion)
       float ang = atan(s.y, s.x);
       float arcA = mod(ang - uArcPos, 6.2831853);
       float arcShape = mix(smoothstep(0.9, 0.0, arcA), 0.45, uReduced);
       float arc = arcShape * exp(-pow((rr - 1.035) * pxR / 2.6, 2.0)) * uThink;
-      // speaking: gold rings spreading out, two at a time (a steady ring with reduced motion)
-      float ringA = fract(uTime / 2.2), ringB = fract(uTime / 2.2 + 0.5);
-      float ringOne = exp(-pow((rr - (1.05 + ringA * 0.55)) * pxR / 2.0, 2.0)) * (1.0 - ringA);
-      float ringTwo = exp(-pow((rr - (1.05 + ringB * 0.55)) * pxR / 2.0, 2.0)) * (1.0 - ringB);
+      // speaking: gold waves spreading out with her voice, three at a time, each a front
+      // with a soft wake, bending and shimmering as it goes (a steady glow with reduced motion)
+      float waves = 0.0;
+      for (int i = 0; i < 3; i++) {
+        float age = fract(uTime / 2.6 + float(i) / 3.0);
+        float wobble = (wavy(dir * 1.6 + vec2(uTime * 0.3, float(i) * 7.3)) - 0.5) * (0.04 + 0.12 * age);
+        float front = 1.03 + age * 0.62 + wobble * (0.7 + uLevel);
+        float glint = 0.15 + 1.3 * pow(wavy(dir * 3.0 + vec2(-uTime * 0.45, float(i) * 3.1)), 1.5);
+        float life = pow(1.0 - age, 1.4) * smoothstep(0.0, 0.08, age);
+        waves += wake(front - rr, 9.0, 7.0) * glint * life;
+      }
       float steady = exp(-pow((rr - 1.10) * pxR / 3.0, 2.0)) * 0.6;
-      float rings = mix(ringOne + ringTwo, steady, uReduced) * uSpeak * (0.55 + 0.8 * uLevel);
+      float rings = mix(waves * out1, steady, uReduced) * uSpeak * (0.55 + 0.8 * uLevel);
       float touch = tapRing * near;
 
       rgb += SAGE * rip * 0.85 + GOLD * arc * 1.5 + GOLD * rings * 0.9 + AFRICA * touch * 1.1;
@@ -419,11 +453,17 @@
       const w = this.cssW, h = this.cssH, c = Math.min(w, h);
       const R = c * this.radiusShare() * (1 + cur.breath * b);
       ctx.clearRect(0, 0, w, h);
-      const ring = (radius, colour, width) => {
+      const t = this.reduced ? 0 : this.t;
+      const ring = (radius, colour, width) => {     // a gently wavy outline, like the WebGL waves
         ctx.strokeStyle = colour;
         ctx.lineWidth = width;
         ctx.beginPath();
-        ctx.arc(w / 2, h / 2, radius, 0, Math.PI * 2);
+        for (let i = 0; i <= 96; i++) {
+          const a = (i / 96) * Math.PI * 2;
+          const r = radius * (1 + 0.012 * Math.sin(5 * a + t * 1.3) + 0.008 * Math.sin(9 * a - t * 0.9));
+          const x = w / 2 + r * Math.cos(a), y = h / 2 + r * Math.sin(a);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
         ctx.stroke();
       };
       if (cur.ripple > 0.05) ring(R * 1.08, `rgba(169,199,178,${0.6 * cur.ripple})`, 3);

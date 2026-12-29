@@ -1,8 +1,9 @@
 # Evidence for the post log
 
-Screenshots, small charts and short clips that prove a `docs/POST_LOG.md` entry
-(decision E-58). Step 6 writes the LinkedIn and X posts from the post log and links
-here, so every claim in a post has its proof in the repo.
+Screenshots, small charts and short clips that prove a post log entry (decision E-58; the
+post log itself is the owner's working notes, kept on his computer). Step 6 writes the
+LinkedIn and X posts from it and links here, so every claim in a post has its proof in the
+repo.
 
 ## Where files go
 

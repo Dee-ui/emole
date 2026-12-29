@@ -180,8 +180,15 @@ def test_security_headers_on_pages_and_answers(site):
     client, _, clock = site()
     for r in (client.get("/app"), ask(client, clock, NIGERIA_2023), client.get("/api/me")):
         csp = r.headers["content-security-policy"]
-        assert "script-src 'self';" in csp and "frame-ancestors 'none'" in csp and "object-src 'none'" in csp
+        assert "script-src 'self' 'wasm-unsafe-eval';" in csp and "frame-ancestors 'none'" in csp
+        assert "object-src 'none'" in csp and "'unsafe-eval'" not in csp.replace("'wasm-unsafe-eval'", "")
+        # Her voice in the browser (E-165) may download data from Hugging Face, never scripts.
+        script_src = csp.split("script-src", 1)[1].split(";", 1)[0]
+        assert "huggingface" not in script_src and "hf.co" not in script_src
+        assert "https://huggingface.co" in csp.split("connect-src", 1)[1].split(";", 1)[0]
         assert r.headers["x-content-type-options"] == "nosniff" and r.headers["x-frame-options"] == "DENY"
+        assert r.headers["cross-origin-embedder-policy"] == "require-corp"
+        assert r.headers["cross-origin-opener-policy"] == "same-origin"
     assert client.get("/api/me").headers["cache-control"] == "no-store"
     cookie = client.cookies.jar
     assert any(c.name == "emole_session" for c in cookie)
@@ -399,3 +406,68 @@ def test_the_voice_test_page_is_for_local_mode_only(site):
     assert site("local")[0].get("/voice-test").status_code == 200
     team, _, _ = site("team")
     assert team.get("/voice-test").status_code in (401, 404)
+
+
+# ---------------------------------------------------------------------------
+# Step 4 close-out: her own voice in the visitor's browser (E-165)
+# ---------------------------------------------------------------------------
+def _vendor(tmp_path, monkeypatch, files):
+    folder = tmp_path / "vendor"
+    folder.mkdir()
+    for name in files:
+        (folder / name).write_text("x")
+    monkeypatch.setattr(config, "VENDOR_DIR", folder)
+
+
+def test_her_voice_in_the_browser_is_offered_once_its_code_is_in_place(site, tmp_path, monkeypatch):
+    client, _, _ = site("public")
+    _vendor(tmp_path, monkeypatch, config.BROWSER_TTS_FILES)
+    offer = client.get("/api/voice").json()["browser_kokoro"]
+    assert offer["model"] == "onnx-community/Kokoro-82M-v1.0-ONNX" and offer["dtype"] == "q8"
+    assert len(offer["revision"]) == 40 and all(c in "0123456789abcdef" for c in offer["revision"])
+    assert offer["voice"] == config.TTS_VOICE and offer["name"] == config.NAME_PHONEMES
+
+
+def test_no_button_without_the_code_or_where_the_server_speaks(site, tmp_path, monkeypatch):
+    client, _, _ = site("public")
+    _vendor(tmp_path, monkeypatch, config.BROWSER_TTS_FILES[:-1])       # one file missing
+    assert client.get("/api/voice").json()["browser_kokoro"] is None
+    local, _, _ = site("local")
+    monkeypatch.setattr(web_app.voice, "status",
+                        lambda mode: {"tts": "kokoro", "stt": "whisper", "why_tts": "", "why_stt": ""})
+    (config.VENDOR_DIR / config.BROWSER_TTS_FILES[-1]).write_text("x")
+    assert local.get("/api/voice").json()["browser_kokoro"] is None
+
+
+def test_the_voice_files_are_served_with_types_a_browser_will_run(site, tmp_path, monkeypatch):
+    client, _, _ = site("public")
+    for path, kind in (("/static/js/kokoro-worker.js", "javascript"), ("/static/js/voice.js", "javascript")):
+        r = client.get(path)
+        assert r.status_code == 200 and kind in r.headers["content-type"]
+
+
+def test_the_browser_voice_download_refuses_a_changed_file(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "download_browser_voice", config.PROJECT_ROOT / "scripts" / "download_browser_voice.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    monkeypatch.setattr(script, "OUT", tmp_path / "vendor")
+    monkeypatch.setattr(script, "fetch", lambda url: b"not the package")
+    assert script.main() == 1 and not (tmp_path / "vendor").exists()
+    for _, (digest, files) in script.PACKAGES.items():          # every file is pinned
+        assert len(digest) == 64 and all(len(d) == 64 for _, d in files.values())
+
+
+def test_an_empty_line_in_env_means_the_default(monkeypatch):
+    """The Step 4 close-out: .env.example has empty lines such as "EMOLE_WEB_HOST=", and a
+    copied file made the host empty, which opens the site to the whole network. An empty
+    setting now means its default."""
+    monkeypatch.setenv("EMOLE_WEB_HOST", "")
+    monkeypatch.setenv("EMOLE_TTS_VOICE", "  ")
+    assert config._env_str("EMOLE_WEB_HOST", "127.0.0.1") == "127.0.0.1"
+    assert config._env_str("EMOLE_TTS_VOICE", "af_alloy") == "af_alloy"
+    source = (config.PROJECT_ROOT / "src" / "emole" / "config.py").read_text(encoding="utf-8")
+    for name in ("EMOLE_WEB_HOST", "EMOLE_LIMIT_TZ", "EMOLE_DEMO_VIDEO_URL", "EMOLE_STT_MODEL",
+                 "EMOLE_TTS_VOICE", "EMOLE_NAME_PHONEMES", "EMOLE_NAME_SPELLING"):
+        assert f'_env_str("{name}"' in source

@@ -262,7 +262,12 @@ def _headers_problems(response) -> list:
     fails = []
     csp = response.headers.get("content-security-policy", "")
     script_src = re.search(r"script-src ([^;]*)", csp)
-    if not script_src or script_src.group(1).strip() != "'self'":
+    # This site's own files only. 'wasm-unsafe-eval' (the Step 4 close-out, E-165) lets this
+    # site's own WebAssembly run for her voice in the browser; it allows no eval() and no
+    # script from anywhere else, so it is the one extra word accepted here.
+    allowed = {"'self'", "'wasm-unsafe-eval'"}
+    words = set(script_src.group(1).split()) if script_src else set()
+    if "'self'" not in words or not words <= allowed:
         fails.append("the page may run scripts from somewhere other than this site")
     if "frame-ancestors 'none'" not in csp:
         fails.append("the page could be framed by another site")

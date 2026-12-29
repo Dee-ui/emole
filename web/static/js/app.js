@@ -28,7 +28,7 @@
     hint: $("hint"), review: $("review"), reviewText: $("reviewText"), speakSwitch: $("speakSwitch"),
   };
   const HINT = "Enter to send, Shift+Enter for a new line.";
-  const REVIEW_SECONDS = 3;
+  const REVIEW_SECONDS = 5;          // the owner asked for 5 (Step 4 close-out, E-170)
   const HISTORY_KINDS = ["text", "chart", "no_data"];
   const GROUPS = { M: "Movement", O: "Output", L: "Life", "É": "Energy", "How she behaves": "How she behaves" };
 
@@ -547,6 +547,10 @@
       els.orbStatus.textContent = "Getting ready to speak";
       return;
     }
+    if (name === "blocked") {                      // the browser refused to play sound (E-169)
+      toast("Your browser held back the sound. Press Listen on the answer to hear her.");
+      name = "idle";
+    }
     orbState(name, level);
     els.orbStatus.textContent = { listening: "Listening", speaking: "Speaking" }[name] || (busy ? "Thinking" : "Ready");
     els.micBtn.setAttribute("aria-pressed", String(name === "listening"));
@@ -787,6 +791,7 @@
         if (!speakAnswers) voice.stop();
       });
     }
+    if (voice.canLoadOwnVoice()) setupOwnVoice();
     if (me.voice.intro_clip) {
       $("introBtn").classList.remove("hidden");
       $("introBtn").addEventListener("click", () => {
@@ -812,6 +817,53 @@
     }
     els.input.addEventListener("input", () => { if (reviewTimer) cancelReview(); });
     $("reviewCancel").addEventListener("click", () => { cancelReview(); els.input.focus(); });
+  }
+
+  // "Load her voice" (public mode, E-165): Kokoro downloaded once into this browser.
+  function setupOwnVoice() {
+    const btn = $("ownVoiceBtn"), label = $("ownVoiceLabel");
+    const size = me.voice.browser_kokoro.download_mb;
+    const paint = (text, pressed, waiting) => {
+      label.textContent = text;
+      btn.setAttribute("aria-label", text);
+      btn.setAttribute("aria-pressed", String(!!pressed));
+      btn.disabled = !!waiting;
+    };
+    const offer = () => {
+      paint(`Load her voice (${size} MB)`, false, false);
+      btn.title = `Downloads her own voice into this browser once (about ${size} MB, best on Wi-Fi). ` +
+        "Then she speaks with it here, on your device; nothing you ask is sent for it.";
+    };
+    const start = async (quiet) => {
+      paint("Loading her voice...", false, true);
+      try {
+        await voice.loadOwnVoice((share) => paint(`Loading her voice ${Math.round(share * 100)}%`, false, true));
+        voice.useOwnVoice(true);
+        store.set("ownVoice", true);
+        paint("Her own voice", true, false);
+        btn.title = "She speaks with her own voice in this browser. Press to use the browser's voice instead.";
+        if (!quiet) toast("Her voice is ready. Answers and Listen now use it in this browser.");
+      } catch (e) {
+        store.set("ownVoice", false);
+        offer();
+        toast(e.message || "Her voice could not be loaded. The browser's voice is used instead.");
+      }
+    };
+    offer();
+    btn.classList.remove("hidden");
+    btn.addEventListener("click", () => {
+      voice.unlock();
+      if (voice.own.state === "ready") {
+        const on = btn.getAttribute("aria-pressed") !== "true";
+        voice.useOwnVoice(on);
+        paint(on ? "Her own voice" : "Browser voice", on, false);
+        store.set("ownVoice", on);
+        return;
+      }
+      if (voice.own.state !== "loading") start(false);
+    });
+    // Chosen before, and still in this browser's cache: load it again quietly (no download).
+    if (store.get("ownVoice", false)) voice.ownVoiceCached().then((held) => { if (held) start(true); });
   }
 
   // ------------------------------------------------------------------ start

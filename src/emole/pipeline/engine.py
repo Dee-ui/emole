@@ -34,7 +34,8 @@ The steps, in order:
                    each measure really has.
   6. Text or chart decided by the question's words and the result's shape.
   7. Sentence      quick fixed sentence; for a result over the years, a summary written by
-                   code from every row (E-154); otherwise the model's sentence after its checks
+                   code from every row (E-154), and for one year and 2 to 10 places, the list
+                   written by code (E-166); otherwise the model's sentence after its checks
                    (responder.py), then the notes added by CODE: group coverage, the
                    aviation caveat, the latest-year note and, for cause questions, the
                    "side by side, not cause" note (notes.py).
@@ -255,10 +256,10 @@ def ask(question: str, history: list = None, phrase: bool = True, log: bool = Tr
 
         # 6. Text or chart, 7. sentence
         out["kind"] = visualizer.decide_output(question, df)
-        over_years = trends.summary(question, df)      # a result over the years: code writes it (E-154)
-        if over_years:
-            reply = {"text": over_years, "grounded": True}
-            out["checks"].append("sentence written by code from the whole result (over the years)")
+        by_code = trends.sentence(question, df)        # over the years (E-154) or one-year list (E-166)
+        if by_code:
+            reply = {"text": by_code, "grounded": True}
+            out["checks"].append("sentence written by code from the whole result")
         else:
             reply = responder.answer(question, df, sql=out["sql"])
         out["grounded"] = reply["grounded"]

@@ -258,12 +258,17 @@ def _env_int(name: str, default: int) -> int:
     return int(value) if value else default
 
 
+def _env_str(name: str, default: str) -> str:
+    """A text setting; an empty line in .env (as .env.example has) means the default."""
+    return os.environ.get(name, "").strip() or default
+
+
 def _env_bool(name: str, default: bool) -> bool:
     value = os.environ.get(name, "").strip().lower()
     return default if not value else value in ("1", "true", "yes", "on")
 
 
-WEB_HOST = os.environ.get("EMOLE_WEB_HOST", "127.0.0.1")   # 127.0.0.1 = only this computer can open it
+WEB_HOST = _env_str("EMOLE_WEB_HOST", "127.0.0.1")   # 127.0.0.1 = only this computer can open it
 WEB_PORT = _env_int("PORT", 8000)                           # Render sets PORT; locally 8000
 SECRETS_DIR = PROJECT_ROOT / "secrets"                      # git-ignored
 APP_DB_PATH = DATA_DIR / "app.sqlite"                       # saved chats, local and team modes (git-ignored)
@@ -282,7 +287,7 @@ DAILY_LIMIT = _env_int("EMOLE_DAILY_LIMIT", 10)            # questions a day for
 IP_DAILY_LIMIT = _env_int("EMOLE_IP_DAILY_LIMIT", 30)      # looser ceiling for one (hashed) IP
 SITE_DAILY_CAP = _env_int("EMOLE_SITE_DAILY_CAP", 450)     # questions a day for the whole site
 FLOOD_PER_MINUTE = _env_int("EMOLE_FLOOD_PER_MINUTE", 10)  # requests a minute to the ask route
-LIMIT_TZ = os.environ.get("EMOLE_LIMIT_TZ", "America/Los_Angeles")   # when "a day" ends (Gemini's clock)
+LIMIT_TZ = _env_str("EMOLE_LIMIT_TZ", "America/Los_Angeles")   # when "a day" ends (Gemini's clock)
 # Where the visitor's IP comes from. Empty = the connection itself (right on a laptop).
 # Behind a proxy that you trust, name its header; for X-Forwarded-For, PROXY_HOPS says how
 # many addresses at the END of the list were added by proxies you trust. Step 5 sets the
@@ -292,7 +297,7 @@ PROXY_HOPS = _env_int("EMOLE_PROXY_HOPS", 1)
 
 # Links on the "demo is full today" card and the landing page. The demo video arrives in
 # Step 6; until then the landing page says it is coming (any address starting "/#").
-DEMO_VIDEO_URL = os.environ.get("EMOLE_DEMO_VIDEO_URL", "/#demo")
+DEMO_VIDEO_URL = _env_str("EMOLE_DEMO_VIDEO_URL", "/#demo")
 LOCAL_SETUP_URL = "https://github.com/Dee-ui/emole#run-it"
 GITHUB_URL = "https://github.com/Dee-ui/emole"
 
@@ -315,22 +320,37 @@ MODELS_DIR = PROJECT_ROOT / "models"
 KOKORO_DIR = MODELS_DIR / "kokoro"
 KOKORO_MODEL = KOKORO_DIR / "kokoro-v1.0.onnx"
 KOKORO_VOICES = KOKORO_DIR / "voices-v1.0.bin"
-STT_MODEL = os.environ.get("EMOLE_STT_MODEL", "small.en")    # the earlier build's best balance
+STT_MODEL = _env_str("EMOLE_STT_MODEL", "small.en")    # the earlier build's best balance
 STT_DIR = MODELS_DIR / "whisper" / STT_MODEL
 STT_BEAM_SIZE = 3
 MAX_RECORDING_SECONDS = 30
 MAX_AUDIO_BYTES = 2 * 1024 * 1024                           # about 30 s of compressed speech, with room
 VOICE_ON = _env_bool("EMOLE_VOICE", True)       # local and team: Whisper and Kokoro, if present
 
-# Her voice, and how she says her own name. PENDING the owner's listening check (Q-30):
-# scripts/try_voice.py renders the candidates; the approved choices replace these defaults.
-TTS_VOICE = os.environ.get("EMOLE_TTS_VOICE", "af_heart")  # a female voice in Kokoro v1.0
+# Her voice, and how she says her own name: chosen by the owner by ear on the voice test
+# page on 26 Dec 2026 (Q-30, decision E-164). .env can still override each one.
+TTS_VOICE = _env_str("EMOLE_TTS_VOICE", "af_alloy")  # a female voice in Kokoro v1.0
 TTS_SPEED = 1.0
-NAME_PHONEMES = os.environ.get("EMOLE_NAME_PHONEMES", "ˈiːmɔːlɛ")   # "ee-maw-leh"
-BROWSER_NAME_SPELLING = os.environ.get("EMOLE_NAME_SPELLING", "Ee-maw-leh")   # for browser voices
+NAME_PHONEMES = _env_str("EMOLE_NAME_PHONEMES", "imˈɔlɛ")       # "ee-MAW-leh"
+BROWSER_NAME_SPELLING = _env_str("EMOLE_NAME_SPELLING", "imaulleh")   # for browser voices
 INTRO_CLIP = PROJECT_ROOT / "web" / "static" / "audio" / "emole_intro.wav"   # scripts/make_intro_audio.py
 INTRO_TEXT = "I'm Emolé. An expert on Movement, Output, Life and Energy."
 
-# What is said aloud: the first sentences of an answer, never a table or a list.
-MAX_SPOKEN_CHARS = 600
+# What is said aloud (decision E-167): the whole answer, lists included, read as sentences,
+# then any note under it. Only a very long list is cut short ("and 9 more, on screen").
+MAX_SPOKEN_CHARS = 1500
+MAX_SPOKEN_ITEMS = 12
 SPEECH_ROUND_FROM = 1_000_000          # 23,160,068 is said "about twenty-three point two million"
+
+# Her own voice in the visitor's browser (public mode, decision E-165): "Load her voice"
+# downloads Kokoro once into the browser (about 115 MB, kept in its cache) and speaks there,
+# so the server still pays nothing. The model comes from Hugging Face, pinned to one exact
+# version; the code that runs it is served by this site from web/static/vendor/, put there
+# by scripts/download_browser_voice.py (fingerprints checked). No files there: no button.
+BROWSER_TTS_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX"
+BROWSER_TTS_REVISION = "1939ad2a8e416c0acfeecc08a694d14ef25f2231"   # checked 28 Dec 2026
+BROWSER_TTS_DTYPE = "q8"                    # onnx/model_quantized.onnx, 92.4 MB
+BROWSER_TTS_DOWNLOAD_MB = 115               # model + runtime, said on the button
+VENDOR_DIR = PROJECT_ROOT / "web" / "static" / "vendor"
+BROWSER_TTS_FILES = ("transformers.min.js", "phonemizer.js",
+                     "ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm")

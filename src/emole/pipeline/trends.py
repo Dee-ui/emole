@@ -9,7 +9,14 @@ sentence is always the same shape (where each series started, where it ended, ho
 changed, and its highest point when that was in the middle), so code writes it from the
 whole result, exactly, and no model call is spent on it.
 
-When it applies: a "year" column with at least 3 years, measures Emolé knows (columns.py),
+Rankings and comparisons in one year (decision E-166, the Step 4 close-out): the same is
+true of a result with one year and 2 to 10 places, such as "which countries had the highest
+inflation in 2024". A model wrote "Argentina at 219.9% and Egypt at 28.3%, while the rest of
+the countries are listed in the table" in the owner's sample review. Code now lists every
+place with its value, in the result's own order, saying "from highest" or "from lowest" only
+when the values really are in that order. See ranking().
+
+When it applies (over the years): a "year" column with at least 3 years, measures Emolé knows (columns.py),
 and either one measure for 1 to 8 places, or two measures for one place (the cross-industry
 questions). Anything else still goes to the model, with its five checks.
 
@@ -23,6 +30,7 @@ from emole.pipeline.columns import COLUMNS
 
 MIN_YEARS = 3
 MAX_SERIES = 8
+MAX_RANKED = 10
 IGNORED_TEXT = {"iso3", "iso_code", "code", "continent_code"}
 SERIES_ORDER = ("country", "region", "subregion", "continent", "income_group", "group", "name", "bloc")
 POINTS = {"gdp_growth_pct", "inflation_cpi_pct"}   # can be negative: a per cent change means nothing
@@ -44,7 +52,7 @@ THE_NAMES = {"Philippines", "Netherlands", "Gambia", "Bahamas", "Maldives", "Com
              "Marshall Islands", "Solomon Islands", "Cayman Islands", "Faroe Islands",
              "British Virgin Islands",
              "Virgin Islands", "Turks and Caicos Islands", "Northern Mariana Islands", "Channel Islands",
-             "Congo", "Vatican City", "World"}
+             "Congo", "Vatican City", "World", "Americas"}
 NUMBER_WORDS = {2: "both", 3: "all three", 4: "all four", 5: "all five", 6: "all six", 7: "all seven",
                 8: "all eight"}
 
@@ -197,3 +205,44 @@ def summary(question: str, df) -> str:
         low = min(last, key=last.get)
         lines.append(f"In {y1}, {the(high)} was highest and {the(low)} lowest.")
     return "\n".join(lines)
+
+
+def ranking(question: str, df) -> str:
+    """The code-written answer for one year and 2 to 10 places (a ranking or a comparison),
+    or '' when it does not apply."""
+    if df is None or df.empty or "year" not in df.columns:
+        return ""
+    years = pd.to_numeric(df["year"], errors="coerce").dropna().unique()
+    if len(years) != 1:
+        return ""
+    numeric = [c for c in df.columns if c != "year" and pd.api.types.is_numeric_dtype(df[c])
+               and not str(c).endswith("_year")]
+    measures = [c for c in numeric if c in COLUMNS]
+    if len(measures) != 1 or len(numeric) != 1:
+        return ""
+    series = _series_column(df)
+    if series is None:
+        return ""
+    col = measures[0]
+    rows = df[[series, col]].dropna()
+    names = rows[series].astype(str).tolist()
+    if not 2 <= len(names) <= MAX_RANKED or len(set(names)) != len(names):
+        return ""
+    values = rows[col].astype(float).tolist()
+    label = COLUMNS[col]["label"]
+    title = label[0].upper() + label[1:] + HEADER_UNIT.get(col, "")
+    year = int(years[0])
+    ordered = len(values) >= 3 and values[0] != values[-1]    # two places: no order is claimed
+    if ordered and all(a >= b for a, b in zip(values, values[1:], strict=False)):
+        head = f"{title} in {year}, from highest:"
+    elif ordered and all(a <= b for a, b in zip(values, values[1:], strict=False)):
+        head = f"{title} in {year}, from lowest:"
+    else:
+        head = f"{title} in {year}:"
+    lines = [head] + [f"- {name}: {_fmt(col, value)}" for name, value in zip(names, values, strict=True)]
+    return "\n".join(lines)
+
+
+def sentence(question: str, df) -> str:
+    """The code-written answer for a result over the years or a one-year ranking, else ''."""
+    return summary(question, df) or ranking(question, df)

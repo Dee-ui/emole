@@ -26,7 +26,7 @@ and the second address in the start message (docs/TEAM_SETUP.md).
 
 | Check | Chrome | Edge | Phone |
 |---|---|---|---|
-| The microphone: speak a question, see it typed, "Sending in 3...", then answered | | | |
+| The microphone: speak a question, see it typed, "Sending in 5...", then answered | | | |
 | "Edit first" during the countdown stops the sending | | | |
 | Public mode: the note says Chrome sends the recording to Google | | | |
 | Local with voice installed: the note says "Listening on this computer" | | | |
@@ -34,6 +34,11 @@ and the second address in the start message (docs/TEAM_SETUP.md).
 | "Listen" on an answer speaks it; a touch on the Earth stops her | | | |
 | "Hear her intro" plays the recorded introduction (after `make_intro_audio.py`) | | | |
 | Her name sounds like ee-maw-leh in every path (Kokoro, the clip, the browser voice) | | | |
+| A list answer is read out line by line, then its note ("A note: ...") | | | |
+| Edge, local mode: "Listen" is heard every time, not only the intro (E-169) | | | |
+| Public mode: "Load her voice" shows the size, counts up to 100%, then "Her own voice"; answers use it | | | |
+| Public mode: press "Her own voice" again: back to the browser's voice, and forth | | | |
+| Public mode, reload: her own voice comes back without a new download | | | |
 | Firefox: the microphone button is hidden (no speech recognition there) | | | |
 
 ## 3. The Earth
@@ -42,7 +47,7 @@ and the second address in the start message (docs/TEAM_SETUP.md).
 |---|---|---|---|
 | It turns west to east, one turn in about 16 seconds, on the landing and chat pages | | | |
 | Africa's gold coastline glow is visible but subtle | | | |
-| States: thinking (gold arc), listening (sage ripples), speaking (gold rings) | | | |
+| States: thinking (gold arc), listening (sage waves), speaking (gold waves like water) | | | |
 | Reduced motion on (Windows: Settings, Accessibility, Visual effects, Animation effects off): it rests on Africa | | | |
 | Smooth, with the fan quiet; on the phone too | | | |
 

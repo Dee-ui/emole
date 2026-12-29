@@ -10,9 +10,14 @@ them into plain spoken English before any voice sees them:
     GDP, CO2, PPP     -> G D P, C O 2, P P P
 Only the SPOKEN version changes; the screen always shows the exact numbers.
 
-What is said (speech_chunks): the first sentences of an answer, up to MAX_SPOKEN_CHARS. A
-list (lines starting "- ") is not read out: she says its first line and "The full details
-are on screen." Sentences come one by one, so the first can play while the next is made.
+What is said (speech_chunks, decision E-167): the whole answer, then its notes. A list is
+read as sentences ("- Ghana: from 3,721 in 2005 to 7,358 in 2025" becomes "Ghana, from ...").
+A list under headings (the list of measures) is read heading by heading, names only
+("Movement: air passengers, airline departures, ..."), because the details are dates and
+counts that are tiring to hear. Only a very long list is cut ("And 9 more, on screen"), and
+the whole is capped at MAX_SPOKEN_CHARS. Until the close-out of Step 4 a list was skipped
+with "The full details are on screen"; the owner found that defeated the point of a voice.
+Sentences come one by one, so the first can play while the next is made.
 
 Her name stays written "Emolé" here: Kokoro says it from the approved phonemes
 (web/voice.py), and the browser's voices get the approved respelling (the page swaps it).
@@ -80,24 +85,85 @@ def to_speech(text: str) -> str:
     return re.sub(r"\s{2,}", " ", t).strip()
 
 
-def speech_chunks(text: str, kind: str) -> list:
-    """What she says for one answer, as spoken sentences. Nothing for an error or an empty text."""
+def _item(line: str) -> str:
+    """One list line as a spoken sentence: "- Ghana: from 3,721 ..." -> "Ghana, from 3,721 ..."."""
+    body = LIST_LINE.sub("", line).strip()
+    body = re.sub(r"^([^:]{1,60}):\s+", r"\1, ", body, count=1)
+    return body if body.endswith((".", "!", "?")) else body + "."
+
+
+def _name_only(line: str) -> str:
+    """A catalogue line's name: "- Internet users, % of population: newest ..." -> "internet users"."""
+    name = LIST_LINE.sub("", line).split(":", 1)[0].split(",", 1)[0].strip()
+    if len(name) > 1 and name[0].isupper() and name[1].islower():
+        name = name[0].lower() + name[1:]
+    return name
+
+
+def _and_list(names: list) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _is_heading(line: str) -> bool:
+    """A short title line in a list, such as "Movement (M)"."""
+    line = line.strip()
+    return 0 < len(line) <= 40 and not LIST_LINE.match(line) and not line.endswith((".", "!", "?", ":"))
+
+
+def _spoken_lines(lines: list) -> list:
+    """The answer as a list of spoken sentences (before rewriting numbers and words)."""
+    bullets = [i for i, line in enumerate(lines) if LIST_LINE.match(line)]
+    if not bullets:
+        return [" ".join(line.strip() for line in lines)]
+    first, last = bullets[0], bullets[-1]
+    catalogue = any(not LIST_LINE.match(lines[i]) for i in range(first, last + 1))
+    start = first - 1 if catalogue and first > 0 and _is_heading(lines[first - 1]) else first
+    out = [line.strip() for line in lines[:start]]
+    if out and out[-1].endswith(":"):
+        out[-1] = out[-1][:-1] + "."
+    if catalogue:
+        # A list under headings (the list of measures): each heading with its names only.
+        groups = []
+        for line in lines[start:last + 1]:
+            if LIST_LINE.match(line):
+                if not groups:
+                    groups.append(["", []])
+                groups[-1][1].append(_name_only(line))
+            else:
+                groups.append([re.sub(r"\s*\([^)]*\)\s*$", "", line.strip()), []])
+        for head, names in groups:
+            if names:
+                said = _and_list(names)
+                out.append(f"{head}: {said}." if head else said[0].upper() + said[1:] + ".")
+    else:
+        items = [_item(lines[i]) for i in bullets]
+        if len(items) > config.MAX_SPOKEN_ITEMS:
+            more = len(items) - (config.MAX_SPOKEN_ITEMS - 2)
+            items = items[:config.MAX_SPOKEN_ITEMS - 2] + [f"And {more} more, on screen."]
+        out += items
+    out += [line.strip() for line in lines[last + 1:]]
+    return out
+
+
+def speech_chunks(text: str, kind: str, notes=None) -> list:
+    """What she says for one answer, as spoken sentences: the answer, then its notes.
+    Nothing for an error or an empty text."""
     if not text or kind == "error":
         return []
     lines = [line for line in text.splitlines() if line.strip()]
     if not lines:
         return []
-    if len(lines) > 1 and any(LIST_LINE.match(line) for line in lines):
-        spoken = lines[0].rstrip(":") + ". The full details are on screen."
-    else:
-        spoken = " ".join(line.strip() for line in lines)
+    parts = _spoken_lines(lines)
+    parts += [f"A note: {n.strip()}" for n in (notes or []) if str(n).strip()]
     chunks, total = [], 0
-    for sentence in _SENTENCE.split(spoken):
-        sentence = sentence.strip()
-        if not sentence:
-            continue
-        if chunks and total + len(sentence) > config.MAX_SPOKEN_CHARS:
-            break
-        chunks.append(to_speech(sentence))
-        total += len(sentence)
+    for part in parts:
+        for sentence in _SENTENCE.split(part):
+            sentence = sentence.strip()
+            if not sentence:
+                continue
+            if chunks and total + len(sentence) > config.MAX_SPOKEN_CHARS:
+                chunks.append("The rest is on screen.")
+                return [c for c in chunks if c]
+            chunks.append(to_speech(sentence))
+            total += len(sentence)
     return [c for c in chunks if c]

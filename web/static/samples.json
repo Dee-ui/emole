@@ -6,7 +6,7 @@
   {"text": "How has life expectancy in West Africa changed since 2000?", "group": "L", "kind": "Group", "landing": true},
   {"text": "Compare under-five deaths in Nigeria and Ethiopia since 2000.", "group": "L", "kind": "Compare", "landing": false},
   {"text": "What share of Kenya's electricity comes from renewables, and how has it changed?", "group": "É", "kind": "Trend", "landing": false},
-  {"text": "Which continent produces the most CO2 per person?", "group": "É", "kind": "Group", "landing": false},
+  {"text": "How does CO2 per person compare across the continents?", "group": "É", "kind": "Group", "landing": false},
   {"text": "Has Nigeria's GDP per person moved with its internet use since 2005?", "group": "How she behaves", "kind": "Cross-industry", "landing": true},
   {"text": "Which was the best government for Nigeria's economy?", "group": "How she behaves", "kind": "Guardrail", "landing": false}
 ]

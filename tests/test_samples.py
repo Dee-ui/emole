@@ -41,9 +41,10 @@ QUERIES = {
     "What share of Kenya's electricity comes from renewables, and how has it changed?":
         "SELECT country, year, renewables_share_elec_pct FROM country_year WHERE iso3 = 'KEN' "
         "AND renewables_share_elec_pct IS NOT NULL ORDER BY year",
-    "Which continent produces the most CO2 per person?":
+    "How does CO2 per person compare across the continents?":
         "SELECT continent AS group_name, year, pop_avg(co2_per_capita_t) AS co2_per_capita_t "
-        "FROM country_year WHERE year = 2025 GROUP BY continent, year ORDER BY co2_per_capita_t DESC",
+        "FROM country_year WHERE year = 2025 AND continent IS NOT NULL GROUP BY continent, year "
+        "ORDER BY co2_per_capita_t DESC",
     "Has Nigeria's GDP per person moved with its internet use since 2005?":
         "SELECT country, year, gdp_per_capita_ppp, internet_users_pct FROM country_year WHERE iso3 = 'NGA' "
         "AND year BETWEEN 2005 AND 2024 ORDER BY year",

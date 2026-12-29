@@ -22,6 +22,7 @@ The three modes (EMOLE_MODE in .env, Context 6.2):
   public   the open demo; no sign-in; nothing saved on the server; daily limits
 """
 import json
+import mimetypes
 import secrets
 import threading
 from collections import OrderedDict
@@ -57,9 +58,22 @@ CACHE_KINDS = ("text", "chart", "no_data", "chat", "unknown_name")
 # The browser may load files only from this site. Scripts: this site's files only, never
 # inline. Styles: inline style attributes are allowed because the chart library (plotly.js)
 # sets them as it draws (decision E-133); a style cannot run code.
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-       "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; "
+# Her voice in the browser (E-165, the Step 4 close-out) adds two narrow permissions:
+#   'wasm-unsafe-eval'  lets this site's own WebAssembly files run (the voice engine and
+#                       eSpeak); it does NOT allow eval() or any script from elsewhere
+#   connect-src Hugging Face  the browser may download the model files from there (data
+#                       only, never scripts); *.hf.co is where its downloads are served from
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob:; media-src 'self' blob:; "
+       "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; "
+       "font-src 'self'; worker-src 'self'; "
        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+# Windows reads these from its registry, which can be wrong or missing; with "nosniff" a wrong
+# type stops a script, so the site states them itself.
+for _type, _ext in (("text/javascript", ".js"), ("text/javascript", ".mjs"), ("application/wasm", ".wasm"),
+                    ("font/woff2", ".woff2"), ("audio/wav", ".wav")):
+    mimetypes.add_type(_type, _ext)
 
 
 # ---------------------------------------------------------------------------
@@ -327,6 +341,11 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
         response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        # With the line above, this makes the page "cross-origin isolated": nothing from other
+        # sites can be embedded unless it says it may be, and in return the browser lets her
+        # voice engine use several processor cores (E-165). The site embeds nothing from
+        # elsewhere; the model download from Hugging Face is a checked (CORS) download.
+        response.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
         if config.COOKIE_SECURE:
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         if path.startswith("/api/"):
@@ -474,8 +493,17 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
     def voice_info() -> dict:
         """What the page needs to speak and listen. Cheap: no model is loaded here."""
         clip = "/static/audio/emole_intro.wav" if config.INTRO_CLIP.exists() else None
-        return voice.status(mode) | {"name_spelling": config.BROWSER_NAME_SPELLING, "intro_clip": clip,
+        info = voice.status(mode) | {"name_spelling": config.BROWSER_NAME_SPELLING, "intro_clip": clip,
                                      "intro_text": config.INTRO_TEXT}
+        # "Load her voice" (E-165): offered where the server does not speak, once the browser
+        # code is in place (scripts/download_browser_voice.py).
+        vendor = all((config.VENDOR_DIR / f).exists() for f in config.BROWSER_TTS_FILES)
+        info["browser_kokoro"] = {
+            "model": config.BROWSER_TTS_MODEL, "revision": config.BROWSER_TTS_REVISION,
+            "dtype": config.BROWSER_TTS_DTYPE, "voice": config.TTS_VOICE, "name": config.NAME_PHONEMES,
+            "download_mb": config.BROWSER_TTS_DOWNLOAD_MB,
+        } if vendor and info["tts"] == "browser" else None
+        return info
 
     @app.get("/api/voice")
     def voice_status():

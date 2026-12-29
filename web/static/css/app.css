@@ -29,6 +29,8 @@ html, body { height: 100%; }
 /* ---- voice controls (group 3) ---- */
 .ghost-btn { display: inline-flex; align-items: center; gap: 6px; }
 .ghost-btn svg { width: 16px; height: 16px; }
+.ghost-btn:disabled { opacity: .75; cursor: progress; }
+#ownVoiceBtn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 .switch { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; color: var(--hero-text);
   font-size: 13.5px; cursor: pointer; padding: 4px 2px; }
 .switch-track { width: 34px; height: 20px; border-radius: 999px; background: rgba(169, 199, 178, .35); position: relative;
@@ -244,6 +246,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 }
 @media (max-width: 860px) {
   #introBtn { display: none !important; }        /* the intro stays one tap away on the landing page */
+  #ownVoiceLabel { display: none; }               /* the download icon alone; its name is in aria-label */
   .switch { font-size: 0; gap: 0; }               /* the switch alone, its name kept for screen readers */
 }
 @media (max-width: 860px) {

@@ -63,6 +63,12 @@
       <p>The demo keeps no chats on the server. To share the free quota fairly it counts questions per visitor with a cookie, and per connection with a scrambled fingerprint of the internet address that changes every day; the address itself is never stored. On your own laptop or inside a team, Emolé runs a local model (Ollama with Qwen 2.5 7B) and nothing leaves the machine.</p>
     </section>
 
+    <section class="credit-section" aria-labelledby="voiceTitle">
+      <h2 id="voiceTitle">Her voice</h2>
+      <p>On your own laptop she speaks with Kokoro-82M (Apache 2.0, by hexgrad, run with kokoro-onnx, MIT) and listens with Whisper (MIT, by OpenAI, run with faster-whisper, MIT). Nothing you say leaves the computer.</p>
+      <p>On the public demo she uses your browser’s own voices and speech recognition. In Chrome and Edge, the browser sends what you say to Google or Microsoft to turn it into text. If you press “Load her voice”, your browser downloads Kokoro once from Hugging Face (the ONNX Community copy, Apache 2.0) and speaks with it on your device, using Transformers.js (Apache 2.0), ONNX Runtime Web (MIT) and phonemizer (Apache 2.0), which includes eSpeak NG (GPL 3.0, source at <a href="https://github.com/espeak-ng/espeak-ng">github.com/espeak-ng/espeak-ng</a>).</p>
+    </section>
+
     <section class="credit-section" aria-labelledby="softTitle">
       <h2 id="softTitle">The software</h2>
       <p>DuckDB (MIT), pandas (BSD), FastAPI (MIT), Starlette and Uvicorn (BSD), Plotly.js (MIT) for the charts, and Ollama (MIT) with Qwen 2.5 (Apache 2.0) for local mode. Emolé itself is open source: <a href="https://github.com/Dee-ui/emole">github.com/Dee-ui/emole</a>.</p>

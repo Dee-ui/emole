@@ -87,8 +87,10 @@ Running it for a team on an office network, and how a teammate joins:
 
 **Her voice on your own computer** (optional, local and team modes): `pip install -r
 requirements-voice.txt`, then `python scripts/download_models.py` (about 830 MB, once). She
-then listens with Whisper and speaks with Kokoro, with no internet. Without them, and always
-on the public demo, she uses your browser's own speech.
+then listens with Whisper and speaks with Kokoro, with no internet. Without them, she uses
+your browser's own speech. On the public demo, "Load her voice" downloads Kokoro into your
+browser once (about 115 MB) so she speaks in her own voice there too
+(`python scripts/download_browser_voice.py` puts the code that runs it in place).
 
 ## Data credits
 
