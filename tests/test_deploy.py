@@ -268,3 +268,23 @@ def test_health_answers_a_monitor_that_only_asks_for_the_head(site):  # noqa: F8
     client, _, _ = site()
     assert client.head("/healthz").status_code == 200
     assert json.loads(client.get("/healthz").text)["mode"] == "public"
+
+
+def test_check_live_reads_a_cut_connection_as_a_refusal_only_if_the_site_is_up():
+    """Windows can report a refused big message as a cut connection (E-187)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_live", ROOT / "scripts" / "check_live.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+
+    class Site:
+        def __init__(self, alive):
+            self.alive = alive
+
+        def go(self, path, **kw):
+            if path == "/healthz" and self.alive:
+                return 200, {}, b""
+            raise ConnectionResetError(10054, "cut")
+    assert check.refusal(Site(alive=True), b"x") is None
+    assert check.refusal(Site(alive=False), b"x") == 0

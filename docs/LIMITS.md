@@ -90,9 +90,16 @@ settings) and restart. No code changes. For example, a group of friendly testers
 - **Do not run the evaluation or the security suite on a day the public demo is live.**
   One full evaluation run uses about 340,000 tokens from the same quota. (The suite's 5
   web cases use the stand-in model and cost nothing.)
-- **Her voice costs the server nothing on the public demo** (Step 4 group 3). Visitors'
-  own browsers turn speech into text and read answers aloud, so a spoken question costs
-  exactly what a typed one does: one question from the 10. Her recorded introduction is a
+- **Spoken questions have their own small limits** (Step 5 close-out, E-185). Edge, Firefox,
+  Safari and phones send a short recording to Groq's Whisper. Groq's free plan gives each of its two
+  Whisper models 100 requests a day (read on 29 December 2026 from pages that quote Groq's
+  table; the owner's console has the last word), so the site allows 15 recordings a day per
+  visitor, 40 per connection and 180 in all (`STT_...` in `src/emole/config.py`). They are
+  separate from Groq's quota for questions. When they run out, the page uses the browser's own
+  recognition, or asks the visitor to type. Desktop Chrome uses its own and costs nothing.
+- **Her speaking voice costs the server nothing on the public demo** (Step 4 group 3): visitors'
+  own browsers read answers aloud. A spoken question costs one question from the 10, exactly
+  as a typed one does. Her recorded introduction is a
   small file (about 180 KB) served like any other. Whisper and Kokoro run only in local and
   team modes, on the owner's own computer, with no quota at all.
 - **"Load her voice"** (the Step 4 close-out) is free for the server too, with one cost to

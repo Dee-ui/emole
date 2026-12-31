@@ -4,8 +4,9 @@
 // How she speaks, chosen by the server's /api/voice answer (what is installed), never guessed:
 //   "kokoro"   local and team modes with the voice models: the server makes each sentence
 //              with Kokoro (a WAV clip) and listens with Whisper (a short recording)
-//   "browser"  the public demo, and any copy without the models: the browser's own voices
-//              and speech recognition (Chrome, Edge, Safari)
+//   "browser"  the public demo, and any copy without the models: the browser's own voices.
+//              It listens with Chrome's own recognition on a computer, and with a short
+//              recording written down by Groq's Whisper everywhere else (E-185)
 //   her own voice in the browser (E-165): on the public demo, "Load her voice" downloads
 //              Kokoro into the visitor's browser once (kokoro-worker.js) and she speaks with it
 // Her introduction is a recorded clip when it exists, so her name always sounds right (E-158).
@@ -30,7 +31,9 @@
   ];
   const NAME = /Emol[eé]/g;
   const HAS_NAME = /Emol[eé]/;
-  const RECORD_LIMIT_MS = 30000;
+  const RECORD_LIMIT_MS = 30000;                   // the longest a question may take to say
+  const QUIET_MS = 3000;                           // silence that ends a question (the owner, 29 Dec 2026)
+  const NOTHING_MS = 10000;                        // no speech at all: stop waiting
   const LEVELS_PER_SECOND = 50;
 
   // ------------------------------------------------------------------ sound helpers
@@ -145,13 +148,8 @@
     return this.info.tts === "kokoro" || "speechSynthesis" in window || !!this.info.browser_kokoro;
   };
   Voice.prototype.canListen = function () {
-    if (!navigator.mediaDevices && !this.Recognition) return false;
     if (this.info.stt === "whisper") return !!(window.MediaRecorder && navigator.mediaDevices);
-    return !!this.Recognition;                     // Firefox has none: the microphone is hidden
-  };
-  Voice.prototype.sendsAudioAway = function () {
-    // Browser recognition in Chrome sends the recording to Google to turn it into text.
-    return this.info.stt !== "whisper";
+    return this.canRecord() || !!this.Recognition;
   };
 
   // ---------------------------------------------------------------- her own voice in the browser
@@ -469,97 +467,252 @@
     });
   };
 
-  // ---------------------------------------------------------------- listening
-  // handlers: onText(text, final), onDone(text), onError(message)
+  // ---------------------------------------------------------------- listening (E-185, E-186)
+  // handlers: onHint(text), onText(text, final), onDone(text), onError(message)
+  //
+  // Two ways of turning speech into text:
+  //   recorded   the page records a short clip and the server writes the words down: Whisper on
+  //              this computer (local and team), or Groq's Whisper (the public demo)
+  //   browser    the browser's own speech recognition: words appear as you speak
+  // On the public demo desktop Chrome uses its own, which is good and free. Edge, Firefox and
+  // phones use the recording: Edge's service often answers "network error", Firefox has none,
+  // and phones stop at the first short pause.
+  //
+  // Both wait the same way (E-186): she stops after QUIET_MS of silence, or at once when the
+  // microphone is pressed again. A short pause to think never ends a question.
+  Voice.prototype.canRecord = function () {
+    return !!(this.info.stt_server && window.MediaRecorder && navigator.mediaDevices);
+  };
+  Voice.prototype.recordsFirst = function () {
+    if (!this.canRecord()) return false;
+    if (this.info.stt === "whisper") return true;
+    if (this.serverFull && this.Recognition) return false;
+    const ua = navigator.userAgent;
+    const phone = /Android|iPhone|iPad|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    return this.browserFailed || !this.Recognition || phone || !/Chrome\//.test(ua) || /Edg|OPR\//.test(ua);
+  };
+
   Voice.prototype.listen = async function (handlers) {
+    if (this.starting || this.writing) return;               // a second press while it is opening
     this.stop();
-    if (this.listening) return this.stopListening();
-    if (this.info.stt === "whisper") return this.listenWhisper(handlers);
-    return this.listenBrowser(handlers);
-  };
-
-  Voice.prototype.micLevel = async function () {
+    if (this.listening) { this.stopListening(); return; }
+    this.starting = true;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const ctx = this.audioContext();
-      if (!ctx || !window.levelFromAnalyser) return { stream, level: () => 0.3 };
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 1024;
-      ctx.createMediaStreamSource(stream).connect(analyser);     // measured only, never played (no echo)
-      return { stream, level: window.levelFromAnalyser(analyser) };
-    } catch (e) {
-      return { stream: null, level: () => 0.3 };
-    }
+      if (this.recordsFirst()) await this.listenRecorded(handlers);
+      else await this.listenBrowser(handlers);
+    } finally { this.starting = false; }
   };
 
+  // The microphone, and how loud it is. `problem` says why there is none.
+  Voice.prototype.openMic = async function () {
+    if (!navigator.mediaDevices) {
+      return { problem: window.isSecureContext ? "Speaking a question is not available in this browser."
+        : "Browsers allow the microphone only on a secure (https) address. It works on this computer and on the online demo." };
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (e) {
+      return { problem: e && e.name === "NotFoundError" ? "No microphone was found."
+        : e && e.name === "NotReadableError" ? "Another program is using the microphone. Close it and try again."
+          : "The browser was not allowed to use the microphone." };
+    }
+    const mic = { stream, level: () => 0.3, loudness: null, close: () => {} };
+    try {
+      const ctx = this.audioContext();
+      if (ctx && ctx.state === "suspended") await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
+      if (ctx && window.levelFromAnalyser) {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        const source = ctx.createMediaStreamSource(stream);
+        source.connect(analyser);                            // measured only, never played (no echo)
+        mic.level = window.levelFromAnalyser(analyser);
+        mic.close = () => source.disconnect();
+        const buf = new Float32Array(analyser.fftSize);
+        if (ctx.state === "running") {
+          mic.loudness = () => {
+            analyser.getFloatTimeDomainData(buf);
+            let sum = 0;
+            for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+            return Math.sqrt(sum / buf.length);
+          };
+        }
+      }
+    } catch (e) { /* not measured: the microphone button or the time limit ends it */ }
+    return mic;
+  };
+
+  // Watches for the end of a question. It learns how loud the room is, so a fan does not count
+  // as speech, and calls stop(reason) once: "quiet", "nothing" (no speech at all) or "limit".
+  // `words` is true when a recogniser also reports what it hears (me.heard).
+  function patience(loudness, stop, words) {
+    const began = performance.now();
+    let last = 0, floor = null, run = 0, over = false;
+    const me = {
+      heard: () => { last = performance.now(); },            // the recogniser heard something
+      close: () => { over = true; clearInterval(timer); },
+    };
+    const timer = setInterval(() => {
+      const now = performance.now();
+      if (loudness) {
+        const v = loudness();
+        floor = floor === null ? Math.min(v, 0.02) : v < floor ? v : floor + (v - floor) * 0.008;
+        run = v > Math.max(0.01, floor * 2.5 + 0.004) ? run + 1 : 0;
+        if (run >= 3) last = now;                            // 150 ms: longer than a click or a tap
+      }
+      const why = now - began > RECORD_LIMIT_MS ? "limit"
+        : last && now - last > QUIET_MS ? "quiet"
+          : !last && (loudness || words) && now - began > NOTHING_MS ? "nothing" : "";
+      if (why && !over) { me.close(); stop(why); }
+    }, 50);
+    return me;
+  }
+
+  const HOW_TO_STOP = "I stop after 3 quiet seconds, or tap the microphone when you finish.";
+  const NOT_HEARD = "I did not hear anything. Try again a little closer to the microphone.";
+
+  // The browser's own recognition. It is asked to carry on through pauses; where a browser ends
+  // it early all the same, it is started again until the 3 quiet seconds have passed.
   Voice.prototype.listenBrowser = async function (handlers) {
     if (!this.Recognition) { handlers.onError("Speaking a question is not available in this browser."); return; }
-    const rec = new this.Recognition();
-    rec.lang = "en-GB";
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-    // Measuring the loudness opens the microphone a second time. Phones and Edge may then give
-    // the recogniser silence, so there the Earth follows the words as they arrive instead (E-183).
-    const shares = !/Edg|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-    let heard = 0;
-    const mic = shares ? await this.micLevel()
-      : { stream: null, level: () => Math.max(0.2, 0.9 - (performance.now() - heard) / 900) };
-    let text = "", failed = false;
-    this.listening = { stop: () => rec.stop(), stream: mic.stream };
-    this.state("listening", mic.level);
-    rec.onspeechstart = () => { heard = performance.now(); };
-    rec.onresult = (e) => {
-      heard = performance.now();
-      text = Array.from(e.results).map((r) => r[0].transcript).join(" ").trim();
-      handlers.onText(text, e.results[e.results.length - 1].isFinal);
+    const phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    // Phones and Edge cannot share the microphone, so there it is not opened a second time (E-183).
+    const shares = !phone && !/Edg/.test(navigator.userAgent);
+    let mic = { stream: null, loudness: null, close: () => {} }, lastWord = 0;
+    if (shares) {
+      const opened = await this.openMic();
+      if (!opened.problem) mic = opened;
+    }
+    const level = mic.level || (() => Math.max(0.2, 0.9 - (performance.now() - lastWord) / 900));
+    const joined = (...parts) => parts.join(" ").replace(/\s+/g, " ").trim();
+    let kept = "", now = "", done = false, problem = "", rec = null, ear = null, late = null, ends = 0, over = false;
+
+    const finish = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(late);
+      ear.close();
+      mic.close();
+      this.endListening();
+      const text = joined(kept, now);
+      if (text) handlers.onDone(text);
+      else handlers.onError(problem || NOT_HEARD);
     };
-    rec.onerror = (e) => {
-      failed = true;
-      const why = {
-        "not-allowed": window.isSecureContext ? "The browser was not allowed to use the microphone."
-          : "Browsers allow the microphone only on a secure (https) address. It works on this computer and on the online demo.",
-        "service-not-allowed": "This browser's speech service is switched off. Try Chrome, or type your question.",
-        network: "The browser's speech service did not answer. Check the connection and try again, or type your question.",
-        "no-speech": "I did not hear anything. Try again a little closer to the microphone.",
-        "audio-capture": "No microphone was found.",
-      }[e.error] || "Listening stopped. Please try again.";
-      if (e.error !== "aborted") handlers.onError(why);
+    const stop = () => {
+      if (done) return;
+      done = true;
+      ear.close();
+      late = setTimeout(finish, 2500);                       // a recogniser that never says it ended
+      try { rec.stop(); } catch (e) { finish(); }
     };
-    rec.onend = () => { this.endListening(); if (!failed || text) handlers.onDone(text); };
+    const start = () => {
+      const r = rec = new this.Recognition();
+      r.lang = "en-GB";
+      r.interimResults = true;
+      r.maxAlternatives = 1;
+      r.continuous = !phone;                                 // on Android it repeats words when on
+      r.onspeechstart = () => { lastWord = performance.now(); ear.heard(); };
+      r.onresult = (e) => {
+        lastWord = performance.now();
+        ear.heard();
+        now = joined(...Array.from(e.results).map((x) => x[0].transcript));
+        handlers.onText(joined(kept, now), e.results[e.results.length - 1].isFinal);
+      };
+      r.onerror = (e) => {
+        if (e.error === "no-speech" || e.error === "aborted") return;      // onend decides
+        problem = {
+          "not-allowed": window.isSecureContext ? "The browser was not allowed to use the microphone."
+            : "Browsers allow the microphone only on a secure (https) address. It works on this computer and on the online demo.",
+          "service-not-allowed": "This browser's speech service is switched off. Try Chrome, or type your question.",
+          network: "The browser's speech service did not answer. Check the connection and try again, or type your question.",
+          "audio-capture": "No microphone was found.",
+        }[e.error] || "Listening stopped. Please try again.";
+        if (["network", "service-not-allowed", "language-not-supported"].includes(e.error)) this.browserFailed = true;
+      };
+      r.onend = () => {
+        if (r !== rec || over) return;
+        kept = joined(kept, now);
+        now = "";
+        // The browser's service failed before a word was written: carry on with a recording.
+        if (this.browserFailed && !kept && !done && this.canRecord() && !this.serverFull) {
+          over = true;
+          ear.close();
+          mic.close();
+          this.endListening();
+          this.listenRecorded(handlers);
+          return;
+        }
+        if (done || problem || ++ends > 12) { finish(); return; }
+        setTimeout(() => { if (done) finish(); else if (!over) { try { start(); } catch (e) { finish(); } } }, 120);
+      };
+      r.start();
+    };
+    this.listening = { stop, stream: mic.stream };
+    ear = patience(mic.loudness, stop, true);
+    handlers.onHint(`Listening... ${HOW_TO_STOP} Your browser turns speech into text; in Chrome the recording goes to Google to do it.`);
+    this.state("listening", level);
     try {
-      rec.start();
+      start();
     } catch (e) {
+      ear.close();
+      mic.close();
       this.endListening();
       handlers.onError("Listening could not start. Please try again.");
     }
   };
 
-  Voice.prototype.listenWhisper = async function (handlers) {
-    const mic = await this.micLevel();
-    if (!mic.stream) { handlers.onError("The browser was not allowed to use the microphone."); return; }
-    const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm"].find(
+  // A recording, written down by the server.
+  Voice.prototype.listenRecorded = async function (handlers) {
+    const mic = await this.openMic();
+    if (mic.problem) { handlers.onError(mic.problem); return; }
+    const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"].find(
       (t) => window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(t)) || "";
-    const recorder = new window.MediaRecorder(mic.stream, type ? { mimeType: type } : undefined);
+    const recorder = new window.MediaRecorder(mic.stream, Object.assign({ audioBitsPerSecond: 32000 },
+      type ? { mimeType: type } : {}));
     const parts = [];
-    const limit = setTimeout(() => recorder.state === "recording" && recorder.stop(), RECORD_LIMIT_MS);
-    this.listening = { stop: () => recorder.state === "recording" && recorder.stop(), stream: mic.stream };
+    let why = "pressed";
+    const stop = (reason) => {
+      why = typeof reason === "string" ? reason : "pressed";
+      if (recorder.state !== "inactive") recorder.stop();
+    };
+    const ear = patience(mic.loudness, stop);
+    this.listening = { stop, stream: mic.stream };
+    handlers.onHint(this.info.stt === "whisper" ? `Listening on this computer... ${HOW_TO_STOP}`
+      : `Listening... ${HOW_TO_STOP} The recording goes to Groq to be written down; Emolé keeps no copy.`);
     this.state("listening", mic.level);
     recorder.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
     recorder.onstop = async () => {
-      clearTimeout(limit);
+      ear.close();
+      mic.close();
       this.endListening();
-      const blob = new Blob(parts, { type: (recorder.mimeType || "audio/webm").split(";")[0] });
-      handlers.onText("Turning your words into text...", false);
+      if (why === "nothing") { handlers.onError(NOT_HEARD); return; }
+      const blob = new Blob(parts, { type: (recorder.mimeType || type || "audio/webm").split(";")[0] });
+      this.writing = true;
+      this.state("writing");
+      handlers.onHint("Writing down your words...");
+      let text = "", problem = "";
       try {
         const res = await fetch("/api/voice/transcribe", {
-          method: "POST", headers: { "Content-Type": blob.type }, body: blob,
-        });
+          method: "POST", headers: { "Content-Type": blob.type }, body: blob });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.detail || "I could not hear that clearly. Please try again.");
-        handlers.onDone(body.text || "");
+        if (res.ok) text = (body.text || "").trim();
+        else {
+          problem = body.detail || "I could not hear that clearly. Please try again.";
+          if ((res.status === 429 || res.status === 503) && this.info.stt !== "whisper") {
+            this.serverFull = true;                          // the browser's own is used from now on
+            if (this.Recognition && !this.browserFailed) {
+              problem = "Free listening is busy. Press the microphone again: your browser will listen instead.";
+            }
+          }
+        }
       } catch (e) {
-        handlers.onError(e.message);
+        problem = "The recording could not be sent. Check the connection and try again.";
       }
+      this.writing = false;
+      this.state("idle");
+      if (text) handlers.onDone(text);
+      else handlers.onError(problem || NOT_HEARD);
     };
     recorder.start();
   };

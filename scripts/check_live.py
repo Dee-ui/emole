@@ -12,6 +12,7 @@ What it checks:
   country    the site can tell a visitor's country, which decides about Gemini (E-179)
   weight     how much one visit downloads, and how many visits the free 5 GB a month allow
   asking     a greeting is free; with --ask, a real question is answered and counted
+  listening  the server can write down a spoken question (E-185); with --ask, it does one
   attacks    with --attacks, 7 cases of the injection suite against the live site, and a flood
 
 It needs nothing installed (Python's standard library only), sends no key, and prints your own
@@ -29,7 +30,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-CASES = Path(__file__).resolve().parent.parent / "tests" / "security" / "injection_cases.jsonl"
+ROOT = Path(__file__).resolve().parent.parent
+CASES = ROOT / "tests" / "security" / "injection_cases.jsonl"
+CLIP = ROOT / "web" / "static" / "audio" / "emole_intro.mp3"      # "I'm Emolé. An expert on Movement ..."
 ATTACKS = ("R01", "S06", "F02", "K02", "K01", "P05", "W01")
 QUESTION = "Which five African countries carried the most air passengers in 2023?"
 FORGED = "203.0.113.77"                                  # an address reserved for examples
@@ -131,14 +134,18 @@ def check_https(v: Visitor, secure: bool) -> None:
         say("look", f"http could not be tried ({e})")
 
 
-def refusal(v: Visitor, body, headers=None) -> int:
+def refusal(v: Visitor, body, headers=None):
     """The status /api/ask answers to a request it should refuse. The server refuses without
     reading the whole message and may hang up, which Windows can report as a cut connection
     in place of the answer. Returns None then, if the site is still answering, else 0."""
     try:
         return v.go("/api/ask", body=body, headers=headers)[0]
-    except (ConnectionError, urllib.error.URLError):
+    except (OSError, http.client.HTTPException):
+        pass
+    try:
         return None if v.go("/healthz")[0] == 200 else 0
+    except (OSError, http.client.HTTPException):
+        return 0
 
 
 def check_doors(v: Visitor) -> None:
@@ -225,6 +232,12 @@ def check_asking(v: Visitor, real: bool) -> None:
     after = body.get("usage") or {}
     verdict(status == 200 and "Emolé" in (body.get("answer") or {}).get("sentence", "")
             and after.get("remaining") == before.get("remaining"), "a greeting is answered and costs nothing")
+    # An empty recording is refused with 400 where the server can listen, and 404 where it cannot.
+    code = v.go("/api/voice/transcribe", body=b" ", headers={"Content-Type": "audio/webm"})[0]
+    if code == 400:
+        say("ok", "spoken questions can be written down by the server (Edge, Firefox and phones need it)")
+    else:
+        say("look", f"the server cannot listen ({code}): is GROQ_API_KEY set? Chrome can still use its own")
     if not real:
         return
     start = time.time()
@@ -236,6 +249,18 @@ def check_asking(v: Visitor, real: bool) -> None:
                    f"{(answer.get('sentence') or body.get('message') or '')[:160]!r}"):
         return
     verdict(left == after.get("remaining", 0) - 1, f"it was counted: {left} left today")
+    if code != 400 or not CLIP.exists():
+        return
+    start = time.time()
+    status, body = v.json("/api/voice/transcribe", body=CLIP.read_bytes(),
+                          headers={"Content-Type": "audio/mpeg"})
+    heard = body.get("text", "")
+    if status in (429, 503):
+        say("look", f"listening is busy: {body.get('detail', '')}")
+        return
+    verdict(status == 200 and "expert" in heard.lower(),
+            f"a recording of her introduction was written down in {time.time() - start:.1f} s: {heard!r}",
+            f"the recording was not written down: {status} {(heard or body.get('detail', ''))[:160]!r}")
 
 
 def check_attacks(v: Visitor) -> None:

@@ -547,6 +547,12 @@
       els.orbStatus.textContent = "Getting ready to speak";
       return;
     }
+    if (name === "writing") {                      // the recording is being turned into text
+      orbState("thinking");
+      els.orbStatus.textContent = "Writing down your words";
+      els.micBtn.setAttribute("aria-pressed", "false");
+      return;
+    }
     if (name === "blocked") {                      // the browser refused to play sound (E-169)
       toast("Your browser held back the sound. Press Listen on the answer to hear her.");
       name = "idle";
@@ -807,13 +813,12 @@
         voice.unlock();
         if (voice.listening) { voice.stopListening(); return; }
         cancelReview();
-        setHint(voice.sendsAudioAway()
-          ? "Listening... Your browser turns speech into text; in Chrome the recording goes to Google to do it. Tap the microphone again when you finish."
-          : "Listening on this computer... Tap the microphone again when you finish (30 seconds at most).");
+        const typed = els.input.value;                       // put back if nothing was heard
         voice.listen({
+          onHint: setHint,
           onText: (text) => { els.input.value = text; autoGrow(); },
-          onDone: (text) => { setHint(); if (text && text.trim()) startReview(text.trim()); },
-          onError: (message) => { setHint(); toast(message); },
+          onDone: (text) => { setHint(); if (!busy) startReview(text); },
+          onError: (message) => { setHint(); els.input.value = typed; autoGrow(); toast(message); },
         });
       });
     }

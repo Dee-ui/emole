@@ -33,6 +33,7 @@ def site(real_db, stand_in, monkeypatch, tmp_path):
     """make(mode) -> (TestClient, limiter, clock). Each question is asked 7 seconds after the
     last on the fake clock, so the flood limit only shows up when a test wants it."""
     monkeypatch.setenv("SESSION_SECRET", "test-session-secret-for-the-web-tests")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)     # never use the real key from .env in tests
     monkeypatch.setattr(config, "APP_DB_PATH", tmp_path / "app.sqlite")
     monkeypatch.setattr(config, "USERS_FILE", tmp_path / "users.json")
     monkeypatch.setattr(config, "CLIENT_IP_HEADER", "")
@@ -389,7 +390,8 @@ def test_the_voice_status_is_open_and_the_public_demo_speaks_in_the_browser(site
 def test_local_listening_takes_a_short_recording_only(site, monkeypatch):
     client, _, _ = site("local")
     monkeypatch.setattr(web_app.voice, "status",
-                        lambda mode: {"tts": "browser", "stt": "whisper", "why_tts": "", "why_stt": ""})
+                        lambda mode: {"tts": "browser", "stt": "whisper", "why_tts": "", "why_stt": "",
+                                      "stt_server": True})
     monkeypatch.setattr(web_app.voice, "transcribe", lambda audio: "What was Nigeria's population in 2023?")
     ok = client.post("/api/voice/transcribe", content=b"x" * 5000, headers={"Content-Type": "audio/webm"})
     assert ok.status_code == 200 and ok.json()["text"].startswith("What was Nigeria")
@@ -471,3 +473,86 @@ def test_an_empty_line_in_env_means_the_default(monkeypatch):
     for name in ("EMOLE_WEB_HOST", "EMOLE_LIMIT_TZ", "EMOLE_DEMO_VIDEO_URL", "EMOLE_STT_MODEL",
                  "EMOLE_TTS_VOICE", "EMOLE_NAME_PHONEMES", "EMOLE_NAME_SPELLING"):
         assert f'_env_str("{name}"' in source
+
+
+# ---------------------------------------------------------------------------
+# Step 5 close-out: listening on the public demo, through Groq's Whisper (E-185)
+# ---------------------------------------------------------------------------
+CLIP = {"content": b"x" * 5000, "headers": {"Content-Type": "audio/webm;codecs=opus"}}
+
+
+def test_public_listening_needs_the_groq_key(site, monkeypatch):
+    client, _, _ = site("public")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    assert client.get("/api/voice").json()["stt_server"] is False
+    assert client.post("/api/voice/transcribe", **CLIP).status_code == 404
+    monkeypatch.setenv("GROQ_API_KEY", "not-a-real-key")
+    info = client.get("/api/voice").json()
+    assert info["stt_server"] is True and info["stt"] == "browser"      # Chrome still uses its own
+    assert "not-a-real-key" not in client.get("/api/voice").text
+
+
+def test_a_spoken_question_costs_no_question_and_has_its_own_limit(site, monkeypatch):
+    client, limiter, _ = site("public")
+    monkeypatch.setenv("GROQ_API_KEY", "not-a-real-key")
+    monkeypatch.setattr(config, "STT_DAILY_LIMIT", 2)
+    client = TestClient(web_app.create_app("public", limiter=limiter, warm_up=False, announce=False))
+    monkeypatch.setattr(web_app.voice, "transcribe_hosted", lambda audio, kind: f"heard {kind}")
+    before = client.get("/api/me").json()["usage"]["remaining"]
+    for _ in range(2):
+        r = client.post("/api/voice/transcribe", **CLIP)
+        assert r.status_code == 200 and r.json()["text"] == "heard audio/webm"
+    refused = client.post("/api/voice/transcribe", **CLIP)
+    assert refused.status_code == 429 and "type" in refused.json()["detail"]
+    assert client.get("/api/me").json()["usage"]["remaining"] == before
+
+
+def test_a_busy_listener_gives_the_turn_back_and_big_clips_are_refused(site, monkeypatch):
+    client, limiter, _ = site("public")
+    monkeypatch.setenv("GROQ_API_KEY", "not-a-real-key")
+    monkeypatch.setattr(config, "STT_DAILY_LIMIT", 1)
+    client = TestClient(web_app.create_app("public", limiter=limiter, warm_up=False, announce=False))
+
+    def busy(audio, kind):
+        raise web_app.voice.VoiceNotReady("Listening is busy at the moment. Please type your question.")
+    monkeypatch.setattr(web_app.voice, "transcribe_hosted", busy)
+    assert [client.post("/api/voice/transcribe", **CLIP).status_code for _ in range(2)] == [503, 503]
+    big = client.post("/api/voice/transcribe", content=b"x" * (config.STT_HOSTED_MAX_BYTES + 1),
+                      headers={"Content-Type": "audio/mp4"})
+    assert big.status_code == 413
+    other = client.post("/api/voice/transcribe", content=b"x" * 5000,
+                        headers={"Content-Type": "audio/webm", "Origin": "https://example.com"})
+    assert other.status_code == 403
+
+
+def test_the_second_whisper_model_is_tried_when_the_first_is_full(monkeypatch):
+    import httpx2 as httpx
+    import openai
+
+    from emole.pipeline import llm
+    monkeypatch.setenv("GROQ_API_KEY", "not-a-real-key")
+    calls = []
+
+    class Said:
+        text = " What was Nigeria's population in 2023? "
+
+    def create(**kw):
+        calls.append(kw)
+        if len(calls) == 1:
+            reply = httpx.Response(429, request=httpx.Request("POST", "https://example.com"))
+            raise openai.RateLimitError("full", response=reply, body=None)
+        return Said()
+    fake = type("C", (), {"audio": type("A", (), {"transcriptions": type("T", (), {
+        "create": staticmethod(create)})})})
+    monkeypatch.setattr(llm, "_hosted_client", lambda provider, key: fake)
+    text = web_app.voice.transcribe_hosted(b"x" * 500, "audio/mp4")
+    assert text == "What was Nigeria's population in 2023?"
+    assert [c["model"] for c in calls] == list(config.STT_HOSTED_MODELS)
+    assert calls[0]["file"][0].endswith(".m4a") and len(calls[0]["prompt"]) <= config.STT_PROMPT_CHARS
+
+
+def test_what_whisper_invents_out_of_silence_is_dropped():
+    words = web_app.voice.real_words
+    assert words(" Thanks for watching! ") == "" and words("you") == "" and words(None) == ""
+    assert words("Questions to Emolé about countries such as Nigeria") == ""
+    assert words("Thank you.") == "Thank you." and words("And Kenya?") == "And Kenya?"
