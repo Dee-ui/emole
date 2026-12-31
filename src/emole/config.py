@@ -344,6 +344,18 @@ STT_MODEL = _env_str("EMOLE_STT_MODEL", "small.en")    # the earlier build's bes
 STT_DIR = MODELS_DIR / "whisper" / STT_MODEL
 STT_BEAM_SIZE = 3
 MAX_RECORDING_SECONDS = 30
+
+# Listening on the public demo (Step 5 close-out, E-185). Edge's own speech service often
+# answers "network error", Firefox has none, and phones stop at the first pause. There the page
+# records a short clip and the server asks Groq's Whisper for the words, with the Groq key it
+# already has. Groq's free plan gives each of the two models 100 requests a day (checked 29 Dec
+# 2026), so listening has its own small limits, apart from the questions.
+STT_HOSTED_MODELS = ("whisper-large-v3-turbo", "whisper-large-v3")      # the second when the first is full
+STT_DAILY_LIMIT = 15              # recordings a day for one visitor
+STT_IP_DAILY_LIMIT = 40           # for one internet connection
+STT_SITE_DAILY_CAP = 180          # for the whole site: 200, less some room
+STT_HOSTED_MAX_BYTES = 700 * 1024 # 30 seconds from a phone is about 480 KB at most
+STT_PROMPT_CHARS = 800            # Groq refuses a longer hint (its limit is 896)
 MAX_AUDIO_BYTES = 2 * 1024 * 1024                           # about 30 s of compressed speech, with room
 VOICE_ON = _env_bool("EMOLE_VOICE", True)       # local and team: Whisper and Kokoro, if present
 

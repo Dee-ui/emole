@@ -15,6 +15,7 @@ CPU with no internet. Ported from the earlier build (E-155), with three changes:
 import hashlib
 import importlib.util
 import io
+import os
 import re
 import threading
 
@@ -37,9 +38,11 @@ def _installed(module: str) -> bool:
 
 def status(mode: str) -> dict:
     """Which voice the page should use, and why. Never loads a model (cheap to call)."""
-    out = {"tts": "browser", "stt": "browser", "why_tts": "", "why_stt": ""}
+    out = {"tts": "browser", "stt": "browser", "why_tts": "", "why_stt": "",
+           "stt_server": False}                      # can this server turn a recording into text?
     if mode == "public":
         out["why_tts"] = out["why_stt"] = "the public demo uses the browser's own speech"
+        out["stt_server"] = bool(os.environ.get(config.PROVIDERS["groq"]["key_env"], "").strip())
         return out
     if not config.VOICE_ON:
         out["why_tts"] = out["why_stt"] = "EMOLE_VOICE is off in .env"
@@ -55,7 +58,7 @@ def status(mode: str) -> dict:
     elif not (config.STT_DIR / "model.bin").exists():
         out["why_stt"] = "python scripts/download_models.py"
     else:
-        out["stt"] = "whisper"
+        out["stt"], out["stt_server"] = "whisper", True
     return out
 
 
@@ -95,6 +98,46 @@ def transcribe(audio: bytes) -> str:
         if info.duration > config.MAX_RECORDING_SECONDS + 5:
             raise ValueError("That recording is too long. Please keep it under 30 seconds.")
         return " ".join(s.text.strip() for s in segments).strip()
+
+
+KINDS = {"audio/webm": "webm", "video/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a",
+         "audio/mpeg": "mp3", "audio/wav": "wav", "audio/x-m4a": "m4a"}
+
+
+# What Whisper writes when it is given silence or noise (it learned from film subtitles).
+SILENCE = {"", "you", "bye", "so", "the", "thanks for watching", "thank you for watching"}
+
+
+def real_words(text: str) -> str:
+    """The transcript, or "" when it is only what Whisper invents out of silence or its own hint."""
+    text = (text or "").strip()
+    bare = re.sub(r"[^a-z ]", "", text.lower()).strip()
+    return "" if bare in SILENCE or bare.startswith("questions to emol") else text
+
+
+def transcribe_hosted(audio: bytes, kind: str) -> str:
+    """The public demo: a recording as English text, from Groq's Whisper (E-185). Nothing is
+    written to disk or kept. Raises VoiceNotReady when neither model can take it now."""
+    import openai
+
+    from emole.pipeline import llm
+    key = os.environ.get(config.PROVIDERS["groq"]["key_env"], "").strip()
+    if not key:
+        raise VoiceNotReady("No key for listening.")
+    client = llm._hosted_client("groq", key)
+    hint = vocabulary_hint()[:config.STT_PROMPT_CHARS].rsplit(" ", 1)[0]
+    for model in config.STT_HOSTED_MODELS:
+        try:
+            said = client.audio.transcriptions.create(
+                model=model, file=(f"question.{KINDS.get(kind, 'webm')}", audio, kind), language="en",
+                prompt=hint, temperature=0, response_format="json")
+            return real_words(said.text)
+        except openai.BadRequestError as e:              # not a recording Groq can read
+            print(f"[voice] Groq could not read a recording ({e.status_code})")
+            raise ValueError("I could not make out that recording. Please try again.") from None
+        except openai.OpenAIError as e:                  # full, slow or refused: try the other model
+            print(f"[voice] {model}: {type(e).__name__}")
+    raise VoiceNotReady("Listening is busy at the moment. Please type your question.")
 
 
 # ---------------------------------------------------------------------------

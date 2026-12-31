@@ -191,7 +191,7 @@ chooses:
 | | Listening | Speaking | Where |
 |---|---|---|---|
 | On your own computer | Whisper `small.en`, with a hint of the country and measure names | Kokoro v1.0, a female English voice | local and team modes with `requirements-voice.txt` and `scripts/download_models.py` |
-| The browser's own | the browser's speech recognition (Chrome, Edge, Safari; none in Firefox, so the microphone is hidden there) | the browser's voices, a female English voice from a preference list (Edge's natural voices first) | the public demo, and any copy without the models |
+| The browser's own | desktop Chrome: the browser's own speech recognition, words appearing as you speak. Edge, Firefox, Safari and phones: a short recording, written down by Groq's Whisper (E-185) | the browser's voices, a female English voice from a preference list (Edge's natural voices first) | the public demo, and any copy without the models |
 | Her own voice in the browser (E-165) | as above | Kokoro, downloaded once into the visitor's browser when they press "Load her voice" (about 115 MB, then from the browser's cache) and run there, off the page's main thread | the public demo, once `scripts/download_browser_voice.py` has put its code in `web/static/vendor/` |
 
 **"Load her voice"** (public mode): a button in the top bar shows the download size. Pressed,
@@ -228,12 +228,18 @@ whole is capped at about 1,500 characters. Until the close-out she read only the
 sentence of a list and said "The full details are on screen"; the owner found that defeated
 the point of a voice. The screen always keeps the exact figures (`web/speech_text.py`).
 
+**When she stops listening** (E-186): after 3 seconds of silence, or at once when the microphone
+is pressed again; 30 seconds at most. A pause to think does not end a question. The page
+learns how loud the room is, so a fan or an air conditioner does not count as speech. If
+nothing is said for 10 seconds she says so, and words typed before are put back. While a
+recording is being turned into text, the Earth shows the gold arc and "Writing down your words".
+
 **Speaking a question:** the microphone button; the words appear in the box; after a
 5-second "Sending in 5..." the question is sent, unless the visitor presses "Edit first",
 clicks in the box or types, which stops the countdown and keeps the words (E-182) (E-160, 5 seconds from
-the close-out, E-170). With browser
-recognition, a note says that Chrome sends the recording to Google to turn it into text;
-with Whisper, "Listening on this computer". Answers are spoken when "Speak answers" is on,
+the close-out, E-170). While she
+listens, a note says where the recording goes: Google in Chrome, Groq elsewhere on the
+public demo, or "Listening on this computer" with Whisper. Answers are spoken when "Speak answers" is on,
 or when the question was spoken; "Listen" on any answer speaks it; a touch on the Earth
 stops her.
 

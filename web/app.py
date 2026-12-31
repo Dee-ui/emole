@@ -315,6 +315,9 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
     secret = auth.session_secret()
     limiter = limiter or Limiter(config.DAILY_LIMIT, config.IP_DAILY_LIMIT, config.SITE_DAILY_CAP,
                                  config.FLOOD_PER_MINUTE, config.LIMIT_TZ, secret)
+    # Spoken questions on the public demo have their own small limits (E-185).
+    listening = Limiter(config.STT_DAILY_LIMIT, config.STT_IP_DAILY_LIMIT, config.STT_SITE_DAILY_CAP,
+                        config.FLOOD_PER_MINUTE, config.LIMIT_TZ, secret)
     warm_up = config.WEB_WARM_UP if warm_up is None else warm_up
     memory = AnswerMemory(config.ANSWER_CACHE_SIZE)
     samples = load_samples()
@@ -396,6 +399,10 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
 
     def user_of(request: Request) -> str:
         return request.session.get("user") or "local"
+
+    def visitor_of(request: Request) -> str:
+        """The random id in this browser's signed cookie (made on the first call)."""
+        return request.session.setdefault("visitor", secrets.token_urlsafe(16))
 
     def links() -> dict:
         return {"demo_video": config.DEMO_VIDEO_URL, "local_setup": config.LOCAL_SETUP_URL}
@@ -519,7 +526,7 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
                 "user": request.session.get("user"), "name": request.session.get("name"),
                 "role": request.session.get("role"), "usage": None, "voice": voice_info()}
         if mode == "public":
-            visitor = request.session.setdefault("visitor", secrets.token_urlsafe(16))
+            visitor = visitor_of(request)
             body["usage"] = limiter.status(visitor, client_ip(request))
         return body
 
@@ -577,24 +584,39 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
 
     @app.post("/api/voice/transcribe")
     async def transcribe(request: Request):
-        """Whisper on this computer: a short recording from the microphone as text."""
-        local_voice("stt")
-        if not request.headers.get("content-type", "").startswith(("audio/", "video/webm")):
+        """A short recording from the microphone as text: Whisper on this computer in local and
+        team modes, Groq's Whisper on the public demo (E-185). Never written to disk."""
+        if not voice.status(mode)["stt_server"]:
+            raise HTTPException(404, "This copy of Emolé uses the browser's own speech.")
+        kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        if kind not in voice.KINDS:
             raise HTTPException(415, "Send the recording as audio.")
+        hosted = mode == "public"
+        most = config.STT_HOSTED_MAX_BYTES if hosted else config.MAX_AUDIO_BYTES
         audio = bytearray()
-        async for chunk in request.stream():               # read at most MAX_AUDIO_BYTES
+        async for chunk in request.stream():               # read at most this much
             audio += chunk
-            if len(audio) > config.MAX_AUDIO_BYTES:
+            if len(audio) > most:
                 raise HTTPException(413, "That recording is too long. Please keep it under 30 seconds.")
         if len(audio) < 200:
-            raise HTTPException(400, "The recording was empty. Hold the microphone button and speak.")
+            raise HTTPException(400, "The recording was empty. Press the microphone and speak.")
+        slot = None
+        if hosted:
+            slot, refusal = listening.reserve(visitor_of(request), client_ip(request))
+            if refusal:
+                why = {"slow_down": "That was a lot of recordings in one minute. Please wait a little.",
+                       "demo_full": "Today's free listening is used up. Please type your question."}
+                raise HTTPException(429, why.get(refusal["kind"], "You have used today's spoken questions. "
+                                                                  "You can still type."))
         from starlette.concurrency import run_in_threadpool
         try:
-            text = await run_in_threadpool(voice.transcribe, bytes(audio))
+            text = await (run_in_threadpool(voice.transcribe_hosted, bytes(audio), kind) if hosted
+                          else run_in_threadpool(voice.transcribe, bytes(audio)))
         except voice.VoiceNotReady as e:
+            listening.release(slot)
             raise HTTPException(503, str(e)) from None
         except ValueError as e:
-            raise HTTPException(413, str(e)) from None
+            raise HTTPException(422 if hosted else 413, str(e)) from None
         return {"text": text}
 
     @app.get("/api/voice/voices")
@@ -642,7 +664,7 @@ def create_app(mode: str = None, limiter: Limiter = None, warm_up: bool = None,
         question = " ".join(body.question.split())
         if not question:
             raise HTTPException(400, "Please type a question.")
-        visitor = request.session.setdefault("visitor", secrets.token_urlsafe(16))
+        visitor = visitor_of(request)
         ip = client_ip(request)
         slot, refusal = limiter.reserve(visitor, ip)          # checked BEFORE any model call
         if refusal:

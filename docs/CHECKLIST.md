@@ -27,10 +27,13 @@ and the second address in the start message (docs/TEAM_SETUP.md).
 | Check | Chrome | Edge | Phone |
 |---|---|---|---|
 | The microphone: speak a question, see it typed, "Sending in 5...", then answered | | | |
+| A pause of 2 seconds in the middle of a question does not end it; about 3 quiet seconds do (E-186) | | | |
+| Pressing the microphone again ends it at once | | | |
+| Say nothing: after about 10 seconds she says she heard nothing, and words typed before are still there | | | |
 | "Edit first" during the countdown stops the sending | | | |
 | A click in the text box during the countdown stops it too, and the words can be edited | | | |
 | "hi" plays as one clip with no pause between sentences (after `make_intro_audio.py`) | | | |
-| Public mode: the note says Chrome sends the recording to Google | | | |
+| Public mode: the note says where the recording goes (Chrome: Google; Edge and phones: Groq) | | | |
 | Local with voice installed: the note says "Listening on this computer" | | | |
 | "Speak answers" on: answers are spoken; off: silent | | | |
 | "Listen" on an answer speaks it; a touch on the Earth stops her | | | |
@@ -41,7 +44,7 @@ and the second address in the start message (docs/TEAM_SETUP.md).
 | Public mode: "Load her voice" shows the size, counts up to 100%, then "Her own voice"; answers use it | | | |
 | Public mode: press "Her own voice" again: back to the browser's voice, and forth | | | |
 | Public mode, reload: her own voice comes back without a new download | | | |
-| Firefox: the microphone button is hidden (no speech recognition there) | | | |
+| Firefox, public mode: the microphone works too (E-185) | | | |
 
 ## 3. The Earth
 

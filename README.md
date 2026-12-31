@@ -10,8 +10,13 @@ labelled charts. She is **deterministic**: the language model only writes one re
 SQL query, the database computes every number, and code checks every number in her answer
 against the database result.
 
-> **Status:** the data, the engine, the evaluation, the website and her voice are done
-> (Steps 1 to 4 of 6). Step 5 puts the public demo online; Step 6 adds the video.
+## [Try her now: emole.onrender.com](https://emole.onrender.com)
+
+Free, no sign-in, 10 questions a day. If nobody has visited for a while the free server is
+asleep, and the first page takes about a minute.
+
+> **Status:** version 1.0. The data, the engine, the evaluation, the website, her voice and the
+> public demo are done (Steps 1 to 5 of 6). Step 6 adds the video.
 
 ## What is inside
 
@@ -57,7 +62,7 @@ against the database result.
   speaks; her name always said "ee-maw-leh"). One build runs three ways:
   `local`, `team` and `public`. The look: [`docs/DESIGN.md`](docs/DESIGN.md).
 
-- **The public demo** (Step 5): one Docker image on Render's free plan, built and checked in CI
+- **The public demo** (Step 5), at [emole.onrender.com](https://emole.onrender.com): one Docker image on Render's free plan, built and checked in CI
   on every push. It runs in 512 MB of memory and a tenth of a processor core, and a first visit
   downloads about 1 MB. How it is packaged, set up and checked from the outside:
   [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).

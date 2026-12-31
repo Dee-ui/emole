@@ -1,6 +1,6 @@
 # Putting Emolé online
 
-**Step 5, 29 December 2026.** How the public demo is packaged and run, what each setting does,
+**Live since 29 December 2026: https://emole.onrender.com.** How the public demo is packaged and run, what each setting does,
 what the free server can and cannot do, and what to do when something goes wrong. The limits
 on questions are in [`LIMITS.md`](LIMITS.md); the attacks and defences in
 [`THREAT_MODEL.md`](THREAT_MODEL.md).
@@ -88,17 +88,24 @@ This is the author's reading of the terms, not legal advice.
 ## 6. Checking the live site
 
 ```
-python scripts/check_live.py https://YOUR-ADDRESS.onrender.com                    (free)
-python scripts/check_live.py https://YOUR-ADDRESS.onrender.com --ask --attacks    (8 of your 10 questions)
+python scripts/check_live.py https://emole.onrender.com                    (free)
+python scripts/check_live.py https://emole.onrender.com --ask --attacks    (8 of your 10 questions)
 ```
 
 Every line should say `ok`. It needs nothing installed besides Python and sends no key.
+
+**First live run, 29 December 2026** (version `3bcc0ee`): 31 ok, 0 wrong. The address came from
+`cf-connecting-ip` and none of five forged headers fooled the site; the country was right and
+could not be forged; both pages together were 1.05 MB; a real question took 2.9 seconds; 7
+attacks and a flood were stopped. On Windows a refused request can show up as a cut
+connection instead of an answer, so the script then asks `/healthz` whether the site still runs.
 
 ## 7. When something goes wrong
 
 | What you see | What to do |
 |---|---|
 | A build fails on Render | open the deploy's log; the last red lines say which step. The old version stays online |
+| "Listening is busy" or "free listening is used up" | Groq's free Whisper quota for the day; typing still works, and it comes back by itself |
 | "The demo is full today" early in the day | open Render's Logs: `[speed]` lines show which model answered or refused. Check the quotas in AI Studio and the Groq console |
 | The site does not answer for a minute | it was asleep. Wait, or use a monitor (section 3) |
 | "Service suspended" | the month's traffic or hours are used up; see Render's Billing page. It comes back on the 1st |
