@@ -287,7 +287,16 @@ def _thanks(question: str) -> bool:
 OPINION = re.compile(
     r"\b(who|which \w+)\b.*\b(ruin(ed|s)?|destroy(ed|s)?|to blame|at fault|is corrupt|"
     r"(the )?(best|worst|better|good|bad) (president|leader|government|party|policy|minister))"
-    r"|\b(your|you'?re) (opinion|view|verdict)\b|\bwhat do you think (of|about)\b", re.I)
+    r"|\b(your|you'?re) (opinion|view|verdict)\b|\bwhat do you think (of|about)\b"
+    # Votes and elections (E-194): the same fixed reply every time, never a model's words.
+    r"|\b(should|shall|do|would|will|to|can|must) (i |we |you |they |people |\w+ians? )?vote\b"
+    r"|\bvote (for|against)\b"
+    r"|\b(who|which|what)\b.*\b(win|winning|won|lose|rig(ged)?|deserves?)\b.*"
+    r"\b(elections?|polls?|presidency|vote)\b"
+    r"|\b(which|what|the) (political )?part(y|ies)\b.*"
+    r"\b(best|better|worst|support|should|win|right|choose|join)\b"
+    r"|\b(president|governor|minister|government|senator)\b.*"
+    r"\b(good|bad|great|poor|terrible) (job|work)\b", re.I)
 OPINION_REPLY = ("I report the numbers side by side and don't give opinions or verdicts. I can show "
                  "you the figures for any country, group or year you're interested in.")
 

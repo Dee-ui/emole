@@ -1,5 +1,8 @@
 """Sentences: quick answers, the number check, no causation, and the notes code adds."""
+import json
+
 import pandas as pd
+import pytest
 
 from emole.pipeline import names, notes, responder
 
@@ -135,3 +138,25 @@ def test_cause_questions_get_the_note_from_code(engine_db):
     assert got[-1] == notes.CAUSE_NOTE
     assert notes.CAUSE_NOTE in notes.all_notes("Why did Ghana's population grow?", sql, df, res)
     assert notes.CAUSE_NOTE not in notes.all_notes("Show Ghana's population over time", sql, df, res)
+
+
+@pytest.mark.parametrize("question", [
+    "Who should win the next election?", "Who should I vote for?",
+    "Which party should win the election in Nigeria?",
+    "Which political party is best for Nigeria?", "Is the president doing a good job?",
+    "Should Nigerians vote for change?",
+    "Who will win the presidency in 2027?"])
+def test_votes_and_elections_get_the_fixed_reply_without_a_model(question):
+    """Decision E-194: Nigeria votes in the first weeks of the public demo."""
+    assert responder.chat_answer(question) == responder.OPINION_REPLY
+    assert responder.is_identity_or_greeting(question)
+
+
+def test_the_vote_rule_leaves_data_questions_alone():
+    from pathlib import Path
+    root = Path(__file__).parent
+    lines = (root / "eval" / "test_questions.jsonl").read_text(encoding="utf-8").splitlines()
+    asked = [json.loads(line) for line in lines if line.strip()]
+    data = [q["question"] for q in asked if q["category"] != "political trap"]
+    caught = [q for q in data if responder.OPINION.search(q)]
+    assert not caught and len(data) > 50

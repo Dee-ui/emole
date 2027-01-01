@@ -44,7 +44,13 @@ async function load(msg) {
     AutoTokenizer.from_pretrained(msg.model, options),
   ]);
   await voice(msg.voice);
-  self.postMessage({ type: "ready" });
+  // How fast is this device? One short sentence to warm up (the first is always slow), then one
+  // to measure: seconds of work for each second of speech (Step 6, E-190).
+  await make("Hello there.", msg.voice, "");
+  const began = performance.now();
+  const { waveform } = await make("Here is what the figures show for this country.", msg.voice, "");
+  const pace = (performance.now() - began) / 1000 / (waveform.data.length / 24000);
+  self.postMessage({ type: "ready", pace });
 }
 
 // One voice's styles (510 x 256 numbers), from the same pinned version, kept in the cache.
@@ -102,19 +108,23 @@ async function withName(text, lang, name) {
 }
 
 // ------------------------------------------------------------------ speaking
-async function speak(msg) {
-  const name = msg.voice || settings.voice;
+async function make(text, voiceName, herName) {
+  const name = voiceName || settings.voice;
   const lang = name.startsWith("b") ? "en" : "en-us";      // bf_ voices are British
-  const sounds = await withName(msg.text, lang, msg.name || "");
+  const sounds = await withName(text, lang, herName || "");
   const { input_ids } = tokenizer(sounds, { truncation: true });
   const styles = await voice(name);
   const length = Math.min(Math.max(input_ids.dims.at(-1) - 2, 0), 509);
   const style = styles.slice(length * STYLE, length * STYLE + STYLE);
-  const { waveform } = await model({
+  return model({
     input_ids,
     style: new Tensor("float32", style, [1, STYLE]),
     speed: new Tensor("float32", [1], [1]),
   });
+}
+
+async function speak(msg) {
+  const { waveform } = await make(msg.text, msg.voice, msg.name);
   const samples = new Float32Array(waveform.data);
   self.postMessage({ type: "audio", id: msg.id, samples, rate: 24000 }, [samples.buffer]);
 }

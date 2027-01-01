@@ -156,6 +156,9 @@
   Voice.prototype.canLoadOwnVoice = function () {
     return !!this.info.browser_kokoro && this.info.tts !== "kokoro" && !!window.Worker && !!window.WebAssembly;
   };
+  // Seconds of work for one second of her speech, measured on this device when her voice loaded.
+  // Above 1 she cannot keep up with herself, and there is a silence between her sentences.
+  Voice.prototype.ownVoiceTooSlow = function () { return this.own.pace > 0.95; };
   Voice.prototype.ownVoiceReady = function () { return this.own.state === "ready" && this.own.use; };
   // Downloads Kokoro into this browser (about 115 MB the first time, then from the cache).
   // onProgress(share from 0 to 1). Resolves when she can speak; rejects with a plain message.
@@ -186,7 +189,11 @@
       worker.onmessage = (event) => {
         const msg = event.data || {};
         if (msg.type === "progress" && onProgress && msg.total) onProgress(Math.min(1, msg.loaded / msg.total));
-        else if (msg.type === "ready") { this.own.state = "ready"; resolve(); }
+        else if (msg.type === "ready") {
+          this.own.pace = msg.pace || 0;
+          this.own.state = "ready";
+          resolve();
+        }
         else if (msg.type === "audio" && this.own.jobs.has(msg.id)) {
           this.own.jobs.get(msg.id).resolve({ samples: msg.samples, rate: msg.rate });
           this.own.jobs.delete(msg.id);

@@ -250,6 +250,11 @@ measure, so a gentle level is made from their word events, with a timer where a 
 none. While Kokoro makes her first sentence, the Earth shows the gold arc and "Getting ready
 to speak".
 
+**On a slow device** (Step 6, E-190): when her own voice has loaded, the page times it on one
+sentence. If the device needs longer to make a second of speech than the second lasts, there
+would be a silence between sentences, so the device's own voice is used and the page says why.
+The button still offers hers.
+
 **How sound is played** (E-169): one audio element plays every clip straight to the
 speakers. The visitor's first click plays a moment of silence on it, which unlocks it for
 every clip after, even one that arrives seconds later. Until the close-out, clips went

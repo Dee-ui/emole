@@ -47,7 +47,11 @@
   const TAP_LIFE = 2.2;          // seconds a ripple lasts
   const TAP_SPEED = 0.62;        // how fast a ripple spreads (share of the canvas per second)
   const STILL_SHARE = 0.40;      // the globe's radius in the still pictures (make_earth_textures.py)
-  const MAPS = { albedo: "/static/img/earth/earth_albedo.png", masks: "/static/img/earth/earth_masks.png" };
+  // A phone gets half-size maps and fewer pixels: on its small screen they look the same, and
+  // the page opens sooner (Step 6, E-189).
+  const PHONE = window.matchMedia("(pointer: coarse) and (max-width: 820px)").matches;
+  const SIZE = PHONE ? "?size=1024" : "";
+  const MAPS = { albedo: "/static/img/earth/earth_albedo.png" + SIZE, masks: "/static/img/earth/earth_masks.png" + SIZE };
 
   const VERT = "attribute vec2 aPos; void main() { gl_Position = vec4(aPos, 0.0, 1.0); }";
 
@@ -235,6 +239,14 @@
     });
   }
 
+  // Runs something heavy once the page is on the screen and the browser has a quiet moment.
+  function whenQuiet(start) {
+    const soon = () => (window.requestIdleCallback ? window.requestIdleCallback(start, { timeout: 1200 })
+      : setTimeout(start, 200));
+    if (document.readyState === "complete") soon();
+    else window.addEventListener("load", soon, { once: true });
+  }
+
   class Orb {
     // canvas: where to draw. options.radius: the globe's radius as a share of the canvas's
     // shorter side (a number, or a function (width, height) => share). options.still: the
@@ -264,25 +276,32 @@
       const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
       this.reduced = motion.matches;
       if (motion.addEventListener) motion.addEventListener("change", (e) => { this.reduced = e.matches; });
-      this.gl = this.initGL();
-      if (!this.gl) {
-        this.ctx = canvas.getContext("2d");
-        this.mode = "2d";
-      } else {
-        this.mode = "webgl";
-      }
+      this.gl = null;
+      this.mode = "still";                            // until wake(): the still picture only
       this.resize();
       new ResizeObserver(() => this.resize()).observe(canvas);
       canvas.addEventListener("pointerdown", (e) => {
         this.poke(e.clientX, e.clientY);
         if (this.options.onTouch) this.options.onTouch();
       });
-      if (this.gl) {
-        Promise.all([loadImage(MAPS.albedo), loadImage(MAPS.masks)])
-          .then(([albedo, masks]) => { this.upload(albedo, masks); })
-          .catch(() => this.fallTo2D());
-      }
+      // Building the shader and the maps can hold a phone up for a second or more, so there the
+      // words and buttons come first. The still Earth is on the screen from the first instant.
+      if (PHONE) whenQuiet(() => this.wake()); else this.wake();
       requestAnimationFrame((now) => this.frame(now));
+    }
+
+    wake() {
+      this.gl = this.initGL();
+      if (!this.gl) {
+        this.ctx = this.canvas.getContext("2d");
+        this.mode = "2d";
+        this.resize();
+        return;
+      }
+      this.mode = "webgl";
+      Promise.all([loadImage(MAPS.albedo), loadImage(MAPS.masks)])
+        .then(([albedo, masks]) => { this.upload(albedo, masks); })
+        .catch(() => this.fallTo2D());
     }
 
     setState(name, levelSource = null) {
@@ -390,7 +409,7 @@
 
     resize() {
       const rect = this.canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.quality;
+      const dpr = Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2) * this.quality;
       this.cssW = Math.max(40, rect.width);
       this.cssH = Math.max(40, rect.height);
       this.canvas.width = Math.round(this.cssW * dpr);
@@ -431,6 +450,9 @@
       this.taps = this.taps.filter((t) => t.age < TAP_LIFE);
       this.kick = Math.min(kick, 1.5);
 
+      // A slow phone that already draws the fewest pixels draws every other frame.
+      this.odd = !this.odd;
+      if (PHONE && this.quality <= 0.5 && this.odd) return;
       if (this.gl) { if (this.ready) this.drawGL(b); }
       else if (this.ctx) this.draw2D(b);
     }

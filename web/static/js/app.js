@@ -136,6 +136,25 @@
     return body.message || "";
   }
 
+  // ------------------------------------------------------------------ the chart library
+  // It is the biggest file on the page (about 310 KB packed), and most of it is only needed when
+  // an answer has a chart. So the page opens without it: the browser fetches it quietly in the
+  // background, and it is started when the first question is sent (Step 6, E-189).
+  let charts = null;
+  function chartCode() {
+    if (window.Plotly) return Promise.resolve(true);
+    if (!charts) {
+      charts = new Promise((resolve) => {
+        const script = el("script");
+        script.src = $("chartCode").href;
+        script.onload = () => resolve(!!window.Plotly);
+        script.onerror = () => { charts = null; resolve(false); };        // the next chart tries again
+        document.head.appendChild(script);
+      });
+    }
+    return charts;
+  }
+
   // ------------------------------------------------------------------ the Earth
   function startOrb() {
     if (!window.Orb) return;
@@ -447,7 +466,7 @@
     if (a.resolved) card.appendChild(el("p", "understood", "Understood as: " + a.resolved));
     card.appendChild(sentenceBlock(a.sentence || a.text));
     let chartDiv = null;
-    if (a.chart && window.Plotly) {
+    if (a.chart) {
       const box = el("div", "chart-box");
       chartDiv = el("div", "chart");
       box.appendChild(chartDiv);
@@ -463,7 +482,9 @@
     }
     const tools = el("div", "tools");
     if (chartDiv) {
-      requestAnimationFrame(() => {
+      chartCode().then((ready) => {
+        if (!ready) { chartDiv.textContent = "The chart could not be loaded. The figures are in the CSV."; return; }
+        if (!chartDiv.isConnected) return;
         Plotly.newPlot(chartDiv, a.chart.data, chartLayout(a.chart.layout), {
           responsive: true, displaylogo: false, modeBarButtonsToRemove: ["select2d", "lasso2d", "toImage"],
         });
@@ -475,7 +496,7 @@
           pending = requestAnimationFrame(() => { if (chartDiv.isConnected) Plotly.Plots.resize(chartDiv); });
         }).observe(chartDiv);
       });
-      tools.appendChild(iconButton("Download PNG", "image", () => Plotly.downloadImage(chartDiv, {
+      tools.appendChild(iconButton("Download PNG", "image", () => window.Plotly && Plotly.downloadImage(chartDiv, {
         format: "png", width: 1400, height: 750, filename: "emole_" + slug(a.resolved || a.question),
       })));
     }
@@ -583,6 +604,7 @@
     els.messages.appendChild(waiting);
     scrollDown();
     let answered = null;
+    chartCode();                                  // ready by the time the answer is
     try {
       answered = me.mode === "public" ? await askPublic(question) : await askInChat(question);
     } catch (e) {
@@ -848,8 +870,16 @@
       paint("Loading her voice...", false, true);
       try {
         await voice.loadOwnVoice((share) => paint(`Loading her voice ${Math.round(share * 100)}%`, false, true));
+        if (voice.ownVoiceTooSlow() && store.get("ownVoice", false) !== "always") {   // most phones (E-190)
+          store.set("ownVoice", false);                     // not loaded again on every visit
+          voice.useOwnVoice(false);
+          paint("Browser voice", false, false);
+          btn.title = "This device makes her own voice more slowly than she speaks. Press to use it anyway.";
+          if (!quiet) toast("Her own voice is too slow on this device and would stop between sentences, so your device's voice is used. Press the button to hear hers anyway.");
+          return;
+        }
+        if (!store.get("ownVoice", false)) store.set("ownVoice", true);
         voice.useOwnVoice(true);
-        store.set("ownVoice", true);
         paint("Her own voice", true, false);
         btn.title = "She speaks with her own voice in this browser. Press to use the browser's voice instead.";
         if (!quiet) toast("Her voice is ready. Answers and Listen now use it in this browser.");
@@ -867,7 +897,7 @@
         const on = btn.getAttribute("aria-pressed") !== "true";
         voice.useOwnVoice(on);
         paint(on ? "Her own voice" : "Browser voice", on, false);
-        store.set("ownVoice", on);
+        store.set("ownVoice", on ? "always" : false);        // chosen by hand: never second-guessed
         return;
       }
       if (voice.own.state !== "loading") start(false);
