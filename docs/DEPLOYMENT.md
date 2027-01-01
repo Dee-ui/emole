@@ -58,9 +58,16 @@ is a WebP picture, and the masks map a WebP copy that is identical pixel for pix
 styles carry a version in their address, so browsers keep them for a year and still get a new
 release at once.
 
-**Keeping it awake (optional).** A free uptime monitor can ask for `/healthz` every 10 minutes,
-so visitors never meet the one-minute wait. It uses about 744 of the 750 hours and a few MB of
-traffic. Do this only while this is the only free service in the Render workspace.
+**On a phone** (Step 6, E-189): the chat page no longer waits for the chart library, which is
+fetched quietly and started with the first question; a phone gets half-size maps of the Earth;
+and the turning Earth starts after the words are on the screen. Measured with a slowed
+processor and slow mobile internet (4 times slower, 1.6 Mbit/s, 300 ms), three runs each: chat ready in 1.8 seconds instead of 4.1, with 166 KB received by then instead of 545; the landing page loaded
+in 2.2 seconds instead of 4.7, and 455 KB instead of 779.
+
+**Keeping it awake.** A free monitor can ask for `/healthz` every 10 minutes so visitors never
+meet the one-minute wait. All free services in one Render workspace share the same 750 hours a
+month, so with a second free service, keep this one awake in the daytime only: 07:00 to 23:00 is
+about 496 hours, which leaves about 250 for the other.
 
 ## 4. The visitor's real address
 

@@ -35,15 +35,18 @@ STATIC = Path(__file__).resolve().parent / "static"
 A_YEAR = "public, max-age=31536000, immutable"
 A_WEEK = "public, max-age=604800"
 CHECK = "no-cache"                                   # keep it, but ask each time whether it changed
-SLOW_CHANGING = (".woff2", ".png", ".webp", ".wav", ".mp3", ".wasm")
+SLOW_CHANGING = (".woff2", ".png", ".jpg", ".webp", ".wav", ".mp3", ".wasm")
 OWN_FILE = re.compile(r'((?:src|href)=")(/static/(?:css|js)/[^"?]+|/vendor/plotly\.min\.js)(")')
 
 
-def packed_copy(name: str, headers: Headers):
-    """(path, headers) of the best packed copy this browser can read, or (None, {})."""
+def packed_copy(name: str, headers: Headers, small: bool = False):
+    """(path, headers) of the best packed copy this browser can read, or (None, {}). `small`:
+    a phone asked for the half-size copy of an Earth map (?size=1024, Step 6, E-189)."""
     base = config.PACKED_DIR / name
     if name.endswith(".png"):
         webp = base.with_name(base.name + ".webp")
+        if small and base.with_name(base.name + ".1024.webp").is_file():
+            webp = base.with_name(base.name + ".1024.webp")
         if "image/webp" in headers.get("accept", "") and webp.is_file():
             return webp, {"Vary": "Accept", "Content-Type": "image/webp"}
         return None, {}
@@ -59,7 +62,7 @@ def packed_copy(name: str, headers: Headers):
 def send(path: Path, name: str, scope, cache: str):
     """The file, packed when possible, or a tiny "not changed" reply."""
     asked = Headers(scope=scope)
-    packed, extra = packed_copy(name, asked)
+    packed, extra = packed_copy(name, asked, b"size=1024" in scope.get("query_string", b""))
     if packed and packed.stat().st_mtime < path.stat().st_mtime:      # packed before the file changed
         packed, extra = None, {}
     kind = extra.pop("Content-Type", None) or mimetypes.guess_type(name)[0] or "application/octet-stream"

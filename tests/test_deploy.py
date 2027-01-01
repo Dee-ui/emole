@@ -288,3 +288,32 @@ def test_check_live_reads_a_cut_connection_as_a_refusal_only_if_the_site_is_up()
             raise ConnectionResetError(10054, "cut")
     assert check.refusal(Site(alive=True), b"x") is None
     assert check.refusal(Site(alive=False), b"x") == 0
+
+
+# ---------------------------------------------------------------------------
+# Step 6: a lighter first visit on phones (E-189), and the share picture (E-191)
+# ---------------------------------------------------------------------------
+def test_a_phone_gets_the_half_size_map_and_everyone_else_the_full_one(site, packed):  # noqa: F811
+    client, _, _ = site()
+    packed("img/earth/earth_masks.png.webp", b"RIFFfull")
+    packed("img/earth/earth_masks.png.1024.webp", b"RIFFhalf")
+    webp = {"Accept": "image/webp,*/*"}
+    address = "/static/img/earth/earth_masks.png"
+    assert client.get(address, headers=webp).content == b"RIFFfull"
+    assert client.get(address + "?size=1024", headers=webp).content == b"RIFFhalf"
+    plain = client.get(address + "?size=1024", headers={"Accept": "*/*"})        # no WebP: the original
+    assert plain.headers["content-type"] == "image/png"
+
+
+def test_the_chat_page_opens_without_waiting_for_the_chart_library(site):  # noqa: F811
+    page = site()[0].get("/app").text
+    assert not re.search(r"<script[^>]+plotly", page)
+    assert re.search(r'<link rel="prefetch"[^>]+id="chartCode" href="/vendor/plotly\.min\.js\?v=\w+"', page)
+
+
+def test_both_pages_say_what_to_show_when_they_are_shared(site):  # noqa: F811
+    client, _, _ = site()
+    for address in ("/", "/app"):
+        page = client.get(address).text
+        assert 'property="og:image" content="https://emole.onrender.com/static/img/share.jpg"' in page
+        assert 'name="twitter:card" content="summary_large_image"' in page

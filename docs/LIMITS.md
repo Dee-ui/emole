@@ -92,8 +92,8 @@ settings) and restart. No code changes. For example, a group of friendly testers
   web cases use the stand-in model and cost nothing.)
 - **Spoken questions have their own small limits** (Step 5 close-out, E-185). Edge, Firefox,
   Safari and phones send a short recording to Groq's Whisper. Groq's free plan gives each of its two
-  Whisper models 100 requests a day (read on 29 December 2026 from pages that quote Groq's
-  table; the owner's console has the last word), so the site allows 15 recordings a day per
+  Whisper models 100 requests a day, 10 a minute and 7,200 seconds of sound a day (the owner's
+  Groq console, 31 December 2026), so the site allows 15 recordings a day per
   visitor, 40 per connection and 180 in all (`STT_...` in `src/emole/config.py`). They are
   separate from Groq's quota for questions. When they run out, the page uses the browser's own
   recognition, or asks the visitor to type. Desktop Chrome uses its own and costs nothing.

@@ -29,6 +29,8 @@ and the second address in the start message (docs/TEAM_SETUP.md).
 | The microphone: speak a question, see it typed, "Sending in 5...", then answered | | | |
 | A pause of 2 seconds in the middle of a question does not end it; about 3 quiet seconds do (E-186) | | | |
 | Pressing the microphone again ends it at once | | | |
+| Phone: the chat page is ready to type in within a few seconds; the first chart still draws | | | |
+| Phone: "Load her voice" ends with her voice, or says the device is too slow and uses its own (E-190) | | | |
 | Say nothing: after about 10 seconds she says she heard nothing, and words typed before are still there | | | |
 | "Edit first" during the countdown stops the sending | | | |
 | A click in the text box during the countdown stops it too, and the words can be edited | | | |

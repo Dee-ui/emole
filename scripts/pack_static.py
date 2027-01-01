@@ -41,13 +41,16 @@ def pack_text(data: bytes, out: Path) -> int:
     return len(br)
 
 
-def pack_map(path: Path, out: Path, lossless: bool) -> int:
+def pack_map(path: Path, out: Path, lossless: bool, width: int = 0) -> int:
+    """A WebP copy of a map; with `width`, a smaller one for phones (Step 6, E-189)."""
     picture, packed = Image.open(path).convert("RGB"), io.BytesIO()
+    if width:
+        picture = picture.resize((width, picture.height * width // picture.width), Image.LANCZOS)
     picture.save(packed, "WEBP", quality=100 if lossless else 92, lossless=lossless, method=6)
     if lossless and ImageChops.difference(picture, Image.open(packed).convert("RGB")).getbbox():
         raise SystemExit(f"{path.name}: the lossless copy does not match. Stopped.")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.with_name(out.name + ".webp").write_bytes(packed.getvalue())
+    out.with_name(out.name + (f".{width}" if width else "") + ".webp").write_bytes(packed.getvalue())
     return len(packed.getvalue())
 
 
@@ -65,6 +68,7 @@ def main() -> int:
         path = assets.STATIC / "img" / "earth" / name
         size = pack_map(path, config.PACKED_DIR / "img" / "earth" / name, lossless)
         before, after = before + path.stat().st_size, after + size
+        pack_map(path, config.PACKED_DIR / "img" / "earth" / name, lossless, width=1024)
     print(f"Packed {len(jobs) + 2} files into {config.PACKED_DIR.name}/: "
           f"{before / 1e6:.1f} MB is now {after / 1e6:.1f} MB.")
     return 0

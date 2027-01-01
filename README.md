@@ -10,6 +10,8 @@ labelled charts. She is **deterministic**: the language model only writes one re
 SQL query, the database computes every number, and code checks every number in her answer
 against the database result.
 
+![Emolé: ask about any country, see how she got the answer](web/static/img/share.jpg)
+
 ## [Try her now: emole.onrender.com](https://emole.onrender.com)
 
 Free, no sign-in, 10 questions a day. If nobody has visited for a while the free server is
